@@ -34,6 +34,7 @@ sealed class PretendPc : Pc
     public bool raised; public override bool RaisedByHand { get { return raised; } } public readonly Dictionary<string,string> SignIn = new Dictionary<string,string>(); public bool sawAgain; public override void AtSignIn(string name, string command) { if (command == null) SignIn.Remove(name); else SignIn[name] = command; if (name == Setup.AgainName && command != null) sawAgain = command.EndsWith("--again"); }
     public override string Programs { get { return Path.Combine(Folder, "Program Files"); } }
     public override bool Pretend { get { return true; } }
+    public Version there; public override Version VersionOf(string program) { return there; }
     // The worst case: a minute passes between any two steps, so a startup task that is on has started Fire Panel again.
     void Minute() { if (Tasks.ContainsKey(Main) && !Off.Contains(Main) && !keptOut) Running = true; }
     static string Between(string s, string a, string b) { int i = s.IndexOf(a); if (i < 0) return null; i += a.Length; int j = s.IndexOf(b, i); return j < 0 ? null : s.Substring(i, j - i); }
@@ -47,7 +48,7 @@ sealed class PretendPc : Pc
             return Tuple.Create(0,"");
         }
         if ((p == "SensorHelper.exe" && sensorMissing) || (p == "FrameHelper.exe" && frameMissing)) return Tuple.Create(1,"unavailable");
-        if (p == "SensorHelper.exe" || p == "FrameHelper.exe" || p == "uninstall.exe") return Tuple.Create(0, ""); if (p == "PortHelper.exe") return Tuple.Create(connected ? 0 : 2, "looked");
+        if (p == "SensorHelper.exe" || p == "FrameHelper.exe" || p == "uninstall.exe") return Tuple.Create(0, ""); if (p == "PortHelper.exe") return Tuple.Create(connected ? 0 : 2, "looked"); if (p == "FirePanelReset.exe" && args == "--check") return Tuple.Create(0, "looked");
         if (p != "schtasks.exe") throw new Exception("The setup wanted to start " + exe); string n = Between(args, "/tn \"", "\"");
         if (args.StartsWith("/query /fo")) return Tuple.Create(0, string.Join("\r\n", Tasks.Keys.Select(k => "\"\\" + k + "\",\"N/A\",\"Ready\"").ToArray()) + "\r\n\"\\Other\",\"N/A\",\"Ready\"");
         if (args.StartsWith("/create")) { Tasks[n] = File.ReadAllText(Between(args, "/xml \"", "\"")); Off.Remove(n); return Tuple.Create(0, ""); }
@@ -94,6 +95,18 @@ static class Trial
     static PretendPc New() { Setup.Notes.Clear(); var p = new PretendPc { Folder = Path.Combine(root, "pc" + number++) }; Directory.CreateDirectory(p.Programs); Setup.Os = p; Setup.Test = "Rehearsal"; Setup.To = Path.Combine(p.Folder, "app"); return p; }
     static string Install(PretendPc p, bool usb) { return Setup.Install(usb, false, true, delegate { }); }
     static string Remove(bool settings, bool anyway) { return Setup.Remove(settings, false, anyway, delegate { }); }
+    static void Folders()
+    {
+        var now = typeof(Setup).Assembly.GetName().Version; var p = New(); Install(p, true); string f = Path.Combine(Setup.To, "Fire Panel.exe"); File.WriteAllText(f, "the newer one"); p.SignIn["Fire Panel Setup"] = "kept"; int did = p.Did.Count; p.there = new Version(now.Major, now.Minor, now.Build + 1, 0); string t = Install(p, true);
+        Is("an older setup changes nothing: " + t, t.Contains("newer than this setup") && File.ReadAllText(f) == "the newer one" && p.Did.Count == did && p.SignIn["Fire Panel Setup"] == "kept"); p.there = now; t = Install(p, true); Is("the same version repairs: " + t, File.ReadAllText(f) != "the newer one"); p.there = new Version(0, 1, 0, 0); File.WriteAllText(f, "old"); Install(p, true); Is("a newer setup updates", File.ReadAllText(f) != "old");
+        Is("the place of the screen is noted", p.Did.Any(d => d == "FirePanelReset.exe --check")); p = New(); p.connected = false; Install(p, true); Is("no screen, no place", !p.Did.Any(d => d.StartsWith("FirePanelReset.exe")));
+        try
+        {
+            p = New(); Setup.Chosen = true; Directory.CreateDirectory(Setup.To); f = Path.Combine(Setup.To, "setup.log"); File.WriteAllText(f, "mine"); t = Install(p, true); Is("a folder with other things is not taken over: " + t, t.Contains("Setup stopped early") && File.ReadAllText(f) == "mine" && Directory.GetFileSystemEntries(Setup.To).Length == 1 && p.Did.Count == 0);
+            p = New(); Directory.CreateDirectory(Setup.To); Install(p, true); Is("an empty folder is fine", File.Exists(Path.Combine(Setup.To, "Fire Panel.exe"))); t = Install(p, true); Is("and its own one later: " + t, !t.Contains("Setup stopped early"));
+        }
+        finally { Setup.Chosen = false; }
+    }
     static bool Clean(PretendPc p) { return p.Tasks.Count == 0 && Directory.GetFileSystemEntries(p.Programs).Length == 0; }
     static bool Up(PretendPc p) { return p.Tasks.ContainsKey(T) && !p.Off.Contains(T) && p.Running; }
     static void Used(PretendPc p)
@@ -106,7 +119,7 @@ static class Trial
     static int Main(string[] a)
     {
         root = Path.Combine(Path.GetTempPath(), "firepanel-trial-" + Guid.NewGuid().ToString("N").Substring(0, 8)); Directory.CreateDirectory(root);
-        try { if (a.Length == 2 && a[0] == "--look") { Look(a[1]); return 0; } if (a.Length == 2 && a[0] == "--part") { if (a[1] == "abroad") Abroad(); else Everywhere(a[1]); } else { All(); Preservation(); DriverCases(); } } finally { try { Directory.Delete(root, true); } catch (Exception) { } } Console.WriteLine(good + " passed, " + bad + " failed. Nothing real was started or changed."); return bad == 0 ? 0 : 1;
+        try { if (a.Length == 2 && a[0] == "--look") { Look(a[1]); return 0; } if (a.Length == 2 && a[0] == "--part") { if (a[1] == "abroad") Abroad(); else Everywhere(a[1]); } else { All(); Preservation(); DriverCases(); Folders(); } } finally { try { Directory.Delete(root, true); } catch (Exception) { } } Console.WriteLine(good + " passed, " + bad + " failed. Nothing real was started or changed."); return bad == 0 ? 0 : 1;
     }
 
     static void DriverCases()

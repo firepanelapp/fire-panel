@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel Remote")]
-[assembly: System.Reflection.AssemblyVersion("0.21.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.21.1.0")]
 
 namespace PanelApp
 {

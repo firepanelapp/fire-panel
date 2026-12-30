@@ -95,7 +95,7 @@ namespace PanelApp
         }
         public void Burn(FireLoop f, double seconds) { if (fire != null && page >= 0) fire.Burn(f, seconds, Now, Out); }
         public int Top { get { return fire == null ? 0 : fire.Top; } }
-        public void Put(IntPtr dc, int from) { var h = new Head { Size = 40, W = W, H = -(H - from), Planes = 1, Bits = 32 }; var pin = GCHandle.Alloc(Out, GCHandleType.Pinned); try { Put2(dc, 0, from, W, H - from, 0, 0, 0, H - from, IntPtr.Add(pin.AddrOfPinnedObject(), from * W * 4), ref h, 0); } finally { pin.Free(); } }
+        public bool Put(IntPtr dc, int from) { var h = new Head { Size = 40, W = W, H = -(H - from), Planes = 1, Bits = 32 }; var pin = GCHandle.Alloc(Out, GCHandleType.Pinned); try { return Put2(dc, 0, from, W, H - from, 0, 0, 0, H - from, IntPtr.Add(pin.AddrOfPinnedObject(), from * W * 4), ref h, 0) != 0; } finally { pin.Free(); } }
         [DllImport("gdi32.dll", EntryPoint = "SetDIBitsToDevice")] static extern int Put2(IntPtr dc, int x, int y, int w, int h, int sx, int sy, int start, int lines, IntPtr bits, ref Head head, int use);
         public Bitmap Picture() { var b = new Bitmap(W, H, System.Drawing.Imaging.PixelFormat.Format32bppRgb); var d = b.LockBits(new Rectangle(0, 0, W, H), System.Drawing.Imaging.ImageLockMode.WriteOnly, b.PixelFormat); for (int y = 0; y < H; y++) Marshal.Copy(Out, y * W, IntPtr.Add(d.Scan0, y * d.Stride), W); b.UnlockBits(d); return b; }
     }
@@ -136,14 +136,15 @@ namespace PanelApp
             var s = new StringBuilder(64); GetClassNameW(f, s, 64); string c = s.ToString(); return c != "Progman" && c != "WorkerW";
         }
         // Called by the drawing thread, about 30 times a second.
-        public void Step(long ms, Reading r, Look look, int wanted, FireLoop fire) { lock (busy) Draw(ms, r, look, wanted, fire); }
-        void Draw(long ms, Reading r, Look look, int wanted, FireLoop fire)
+        // 1: something was drawn, 0: there was nothing to do, -1: Windows drew nothing.
+        public int Step(long ms, Reading r, Look look, int wanted, FireLoop fire) { lock (busy) return Draw(ms, r, look, wanted, fire); }
+        int Draw(long ms, Reading r, Look look, int wanted, FireLoop fire)
         {
-            if (gone || hwnd == IntPtr.Zero || w < 32 || h < 32) return; if (ms >= nextLook) { nextLook = ms + 500; behind = Covered(); } if (behind) return; int cw = w, ch = h, light = look.BrightnessAt(DateTime.Now); bool full = false; double t = ms / 1000.0 * look.Num("flame_speed") / 107.0; long began = Stopwatch.GetTimestamp();
-            if ((canvas.W != cw || canvas.H != ch) && canvas.W > 0 && ms < nextSize) return;      // while somebody drags the edge, a new size is drawn a few times a second, not at every step
+            if (gone || hwnd == IntPtr.Zero || w < 32 || h < 32) return 0; if (ms >= nextLook) { nextLook = ms + 500; behind = Covered(); } if (behind) return 0; int cw = w, ch = h, light = look.BrightnessAt(DateTime.Now); bool full = false; double t = ms / 1000.0 * look.Num("flame_speed") / 107.0; long began = Stopwatch.GetTimestamp();
+            if ((canvas.W != cw || canvas.H != ch) && canvas.W > 0 && ms < nextSize) return 0;      // while somebody drags the edge, a new size is drawn a few times a second, not at every step
             if (canvas.W != cw || canvas.H != ch) nextSize = ms + 150; if (canvas.W != cw || canvas.H != ch || mark != look.Mark || lit != light) { canvas.Size(look, cw, ch, DateTime.Now); mark = look.Mark; lit = light; full = true; } if (dirty || wanted != page) full = true;
-            if (full || ms >= nextRead) { dirty = false; nextRead = ms + 1000; page = wanted; canvas.Fill(r, page, fire, t); full = true; } else if (canvas.Moves && fire != null) canvas.Burn(fire, t); else return;
-            var dc = GetDC(hwnd); if (dc == IntPtr.Zero) return; try { canvas.Put(dc, full ? 0 : canvas.Top); } finally { ReleaseDC(hwnd, dc); } double took = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency; Ms = Drawn == 0 ? took : Ms * 0.95 + took * 0.05; Drawn++;
+            if (full || ms >= nextRead) { dirty = false; nextRead = ms + 1000; page = wanted; canvas.Fill(r, page, fire, t); full = true; } else if (canvas.Moves && fire != null) canvas.Burn(fire, t); else return 0;
+            bool drew; var dc = GetDC(hwnd); if (dc == IntPtr.Zero) return -1; try { drew = canvas.Put(dc, full ? 0 : canvas.Top); } finally { ReleaseDC(hwnd, dc); } double took = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency; Ms = Drawn == 0 ? took : Ms * 0.95 + took * 0.05; Drawn++; return drew ? 1 : GetForegroundWindow() == IntPtr.Zero ? 0 : -1;
         }
         protected override void Dispose(bool all) { gone = true; base.Dispose(all); }
         public void Free() { lock (busy) { gone = true; canvas.Dispose(); } }      // never while the other thread is still drawing with it
@@ -214,13 +215,13 @@ namespace PanelApp
         void Paint()
         {
             var clock = Stopwatch.StartNew(); var watch = new LookWatch(home, normal); var look = watch.Next() ?? normal.Fresh(); long nextSlow = 0; int page = RemoteLink.Load(PageFile); bool game = false; FireLoop fire = null; bool asked = false, fine = false;
-            SensorFeed feed = null; Mutex reads = null; long shownAt = 0; try
+            SensorFeed feed = null; Mutex reads = null; long shownAt = 0; var moving = new Moving(); try
                 {
                     while (!over)
                     {
-                        long ms = clock.ElapsedMilliseconds; Interlocked.Exchange(ref painted, Stopwatch.GetTimestamp());
+                        long ms = clock.ElapsedMilliseconds; if (moving.Still(ms)) Interlocked.Exchange(ref painted, Stopwatch.GetTimestamp());
                         // The only monitor it shows on was unplugged. Until it is back there is nothing to read and nothing to draw.
-                        var all = Forms; if (all.Length > 0) shownAt = ms; else if (feed == null || ms - shownAt > 10000)
+                        var all = Forms; if (all.Length == 0) moving.Went(true, ms); if (all.Length > 0) shownAt = ms; else if (feed == null || ms - shownAt > 10000)
                         {
                             if (feed != null) { readings = null; feed.Dispose(); feed = null; } if (reads != null) { reads.Dispose(); reads = null; } if (fine) { fine = false; timeEndPeriod(1); } if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall); Thread.Sleep(500); continue;
                         }
@@ -228,9 +229,9 @@ namespace PanelApp
                         {
                             if (feed == null && !Trial) reads = new Mutex(false, Games.WallReads); if (feed == null) readings = feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000);
                             if (ms >= nextSlow) { nextSlow = ms + 300; page = RemoteLink.Load(PageFile); var l = watch.Next(); if (l != null) look = l; game = Games.On(); if (look.Is("flames") && !asked) { asked = true; ThreadPool.QueueUserWorkItem(delegate { try { fire = FireLoop.Load(Path.Combine(home, "fire.loop")) ?? FireLoop.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fire.loop")); } catch (Exception) { } }); } }
-                            var where = screens; foreach (var f in all) { int own = where.PageOf(f.Key); f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
+                            var where = screens; bool drew = false, failed = false; foreach (var f in all) { int own = where.PageOf(f.Key), did = f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); drew |= did > 0; failed |= did < 0; } if (drew || failed) moving.Went(!failed, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
                         }
-                        catch (Exception e) { if (Trial) File.AppendAllText(Path.Combine(home, "wall-trouble.txt"), e + "\r\n"); Thread.Sleep(500); }
+                        catch (Exception e) { moving.Went(false, ms); if (Trial) File.AppendAllText(Path.Combine(home, "wall-trouble.txt"), e + "\r\n"); Thread.Sleep(500); }
                         bool want = look.Is("flames") && !game; if (want != fine) { fine = want; if (fine) timeBeginPeriod(1); else timeEndPeriod(1); }      // even steps, only while flames move outside games
                         // A slow PC with a very large screen gets fewer pictures a second, so this program never keeps a processor core busy without a rest.
                         Thread.Sleep(Rest(look.Is("flames") ? game ? 66 : 33 : 200, (int)(clock.ElapsedMilliseconds - ms)));

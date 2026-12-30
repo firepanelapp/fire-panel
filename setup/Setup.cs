@@ -27,7 +27,7 @@ using Microsoft.Win32;
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Fire Panel Setup")]
 [assembly: AssemblyProduct("Fire Panel")]
-[assembly: AssemblyVersion("0.21.0.0")]
+[assembly: AssemblyVersion("0.21.1.0")]
 
 static class Setup
 {
@@ -83,7 +83,7 @@ static class Setup
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         Func<string, string> arg = n => { int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }; Func<string, bool> has = n => Array.IndexOf(a, n) >= 0;
-        Test = arg("--test") ?? ""; if (Test.Any(c => !char.IsLetterOrDigit(c))) return 1; To = arg("--to") ?? Folder();
+        Test = arg("--test") ?? ""; if (Test.Any(c => !char.IsLetterOrDigit(c))) return 1; To = arg("--to") ?? Folder(); Chosen = arg("--to") != null;
         if (has("--report")) { string file = Test != "" ? To + "-report.txt" : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Fire Panel report.txt"); try { file = Report(file); if (Test == "") Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + file + "\"") { UseShellExecute = false }); return 0; } catch (Exception e) { if (Test == "") MessageBox.Show("The report could not be written: " + e.Message, "Fire Panel"); return 1; } }
         Weak = has("--plain"); if (has("--admin")) return Machine(arg("--admin"), has("--usb"), has("--driver"));
         if (has("--unadmin")) return Unmachine(has("--driver"), has("--anyway"), arg("--owner") ?? Sid);
@@ -220,6 +220,7 @@ static class Setup
         }
         return true;
     }
+    public static bool Chosen;      // the folder was named on the command line
     static bool AppFits(bool removing)
     {
         if (!Normal(To) || Same(Path.GetFullPath(To),Path.GetPathRoot(Path.GetFullPath(To)))) return false;
@@ -228,7 +229,7 @@ static class Setup
         // Old setup versions registered this directory before the machine phase.
         if (Os.LegacyInstall(To) && File.Exists(Path.Combine(To,"Fire Panel Setup.exe")) &&
             File.Exists(Path.Combine(To,"Fire Panel.exe")) && File.Exists(Path.Combine(To,"Fire Panel Remote.exe"))) return true;
-        if (removing) return false;
+        if (removing || Chosen && Directory.Exists(To) && Directory.EnumerateFileSystemEntries(To).Any()) return false;
         return !Names("app").Any(n => n != "settings.ini" && File.Exists(Path.Combine(To,n))) &&
             !File.Exists(Path.Combine(To,"Fire Panel Setup.exe"));
     }
@@ -316,7 +317,9 @@ static class Setup
         foreach (string f in all) for (int i = 0; i < 20; i++) try { File.Delete(f); break; } catch (DirectoryNotFoundException) { break; } catch (Exception) { if (i == 19) Say("still there: " + Path.GetFileName(f)); else if (!Os.Pretend) Thread.Sleep(250); } if (Full) Os.AtSignIn(UpdateName, null);
     }
     const string Other = "Another setup is still at work. Wait until it is done, then open this again.";
-    public static string Install(bool usb, bool window, bool driver, Action<string> step) { using (var only = Os.First()) { if (only == null) return Other; bool wall = Os.WallOn; stopped = false; string end; try { end = InstallAlone(usb, window, driver, step); if (Full) Os.AtSignIn(AgainName, null); } finally { if (wall && stopped && Full) Os.Start(Path.Combine(To, "Fire Panel Remote.exe"), "--wall"); } return end; } }      // after an error it stays }
+    public static string Install(bool usb, bool window, bool driver, Action<string> step) { using (var only = Os.First()) { if (only == null) return Other; string newer = Newer(); if (newer != null) return newer; bool wall = Os.WallOn; stopped = false; string end; try { end = InstallAlone(usb, window, driver, step); if (Full) Os.AtSignIn(AgainName, null); } finally { if (wall && stopped && Full) Os.Start(Path.Combine(To, "Fire Panel Remote.exe"), "--wall"); } return end; } }      // after an error it stays }
+    // Null, or why this setup is too old to touch what is there.
+    static string Newer() { var there = Os.VersionOf(Path.Combine(To, "Fire Panel.exe")); return there == null || there <= Assembly.GetExecutingAssembly().GetName().Version ? null : "This PC already has Fire Panel " + there.ToString(3) + ", which is newer than this setup. Nothing was changed. If you want to repair it, load the newest setup from the Fire Panel website."; }
     static string InstallAlone(bool usb, bool window, bool driver, Action<string> step)
     {
         string remote = Path.Combine(To, "Fire Panel Remote.exe"), trouble = ""; if (Os.Plain) driver = false;
@@ -402,7 +405,7 @@ static class Setup
             Halt("Frames", f, "FrameHelper"); files.Save(f,Names("frames")); Unpack("frames", f, null); probe = Run(Path.Combine(f, "FrameHelper.exe"), "--probe", 30000); Say("frame probe " + probe.Item1); if (probe.Item1 != 0 || !Task("Frames", sid, Path.Combine(f, "FrameHelper.exe"), "--serve", true, false, "Shares the frame rate of the game in front with Fire Panel. Read only.")) bad |= 2;
             }
             Pause(ref was);
-            if (!Weak) { files.Save(r,OwnPort(Path.Combine(r,"PortHelper.exe")) ? Names("reset").Concat(Names("port")) : Names("reset")); Unpack("reset", r, null); if (!Task("Reset", sid, Path.Combine(r, "FirePanelReset.exe"), "--reset", true, false, "On demand only. Switches the Fire Panel USB screen off and on again after a full freeze. Touches no other device.")) bad |= 4; }
+            if (!Weak) { files.Save(r,OwnPort(Path.Combine(r,"PortHelper.exe")) ? Names("reset").Concat(Names("port")) : Names("reset")); Unpack("reset", r, null); if (!Task("Reset", sid, Path.Combine(r, "FirePanelReset.exe"), "--reset", true, false, "On demand only. Switches the Fire Panel USB screen off and on again after a full freeze. Touches no other device.")) bad |= 4; if (Os.UsbHere) try { var seen = Run(Path.Combine(r, "FirePanelReset.exe"), "--check", 15000); Say("place of the screen " + seen.Item1 + " " + seen.Item2.Trim()); } catch (Exception e) { Say("place of the screen not noted: " + e.GetType().Name); } }
             if (usb && !ConfigurePanel(false, false)) bad |= 64;
             else if (usb) { if (Full && !Weak && !InstallPort(sid, r)) bad |= 128; if (!Task("", sid, Path.Combine(To, "Fire Panel.exe"), "--panel", false, true, "Shows Fire Panel on the USB screen.")) bad |= 16; else { fresh = true; if (Full) Os.SetMark(PauseMark, null); if (Full && Run("schtasks.exe", "/run /tn \"" + TaskName("") + "\"", 15000).Item1 != 0) bad |= 256; } }
             files.Commit();
@@ -598,7 +601,7 @@ sealed class SetupForm : Form
             bool weak = Setup.Os.Plain; driver = tick("Show the CPU temperature", !weak); note(weak ? "Not possible in this Windows account, because it has no admin rights. The CPU box shows the load as its large number instead." : had ? "Always on here. The driver for this is already on this PC and is used as it is." : "This loads the free driver PawnIO from its maker on GitHub and checks it. Without it, everything else still works. Some strict anti-cheat programs block such drivers.", had && !weak ? 24 : 40); if (had || weak) driver.AutoCheck = false;
         }
         y += 10; cards.Add(new Rectangle(P(16), P(top), P(568), P(y - top))); y += 14;
-        state = new Label { Text = remove ? "Your games and other programs are not touched." + (Setup.Owned ? " Your USB screen gets its original driver back, so leave it plugged in." : "") : Setup.Interrupted ? "The last setup was cut off. Press Install to finish it." : Setup.Os.Plain ? "This Windows account has no admin rights. Fire Panel works here, but without the CPU temperature, the frame rate and the repair of a fully frozen USB screen. Windows asks for the password of an admin." : "Windows asks once for your permission. Only the optional PawnIO driver needs internet during setup. Fire Panel can use the internet for ping, weather and updates.", ForeColor = Text2, Location = new Point(P(20), P(y)), Size = new Size(P(390), P(114)) }; Controls.Add(state);
+        state = new Label { Text = remove ? "Your games and other programs are not touched." + (Setup.Owned ? " Your USB screen gets its original driver back, so leave it plugged in." : "") : Setup.Interrupted ? "The last setup was cut off. Press Install to finish it." : Setup.Os.Plain ? "This Windows account has no admin rights. Fire Panel works here, but without the CPU temperature, the frame rate and the repair of a fully frozen USB screen. Windows asks for the password of an admin. Its daily count of how many PCs use it can be switched off." : "Windows asks once for your permission. Only the optional PawnIO driver needs internet during setup. Fire Panel can use the internet for ping, weather, updates and a daily count of how many PCs use it. Each can be switched off.", ForeColor = Text2, Location = new Point(P(20), P(y)), Size = new Size(P(390), P(114)) }; Controls.Add(state);
         go = new Button { Text = remove ? "Remove" : "Install", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(214, 92, 22), ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11), Location = new Point(P(424), P(y)), Size = new Size(P(160), P(44)) }; go.FlatAppearance.BorderSize = 0; go.Click += delegate { Go(); }; Controls.Add(go); AcceptButton = go; ClientSize = new Size(P(600), P(y + 124));
         FormClosing += (o, e) => { if (busy) e.Cancel = true; };
     }

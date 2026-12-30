@@ -25,9 +25,9 @@ namespace PanelApp
         // ms: how long this program runs. failing: it had trouble starting, so it asks sooner, and a fault can be mended before it stops again. True: a new version goes in place now.
         public static bool Step(string home, Version now, long ms, bool game, bool failing, string more, Action<string> log)
         {
-            if (!Updater.On) return false; if (Updater.Pending(home)) { if (ms < healAt) return false; healAt = ms + 1800000; return Updater.Heal(home); }      // first the way back, nothing else
+            if (!Updater.On) return false; if (Updater.Pending(home)) { if (game || ms < healAt) return false; healAt = ms + 1800000; return Updater.Heal(home); }      // first the way back, nothing else
             if (failing && !sooner) { sooner = true; askAt = Math.Min(askAt, 60000); }
-            if (ms >= askAt && Updater.Mode(home) != "off") { askAt = ms + 86400000; loading = true; ThreadPool.QueueUserWorkItem(delegate { bool there = false; try { Updater.Know(home, Updater.Daily(home, now, out there)); } catch (Exception e) { askAt = ms + 3600000; log("The website for updates did not answer well: " + e.Message); } finally { loading = false; } if (there) Updater.Tell(home, DateTime.UtcNow); }); return false; }
+            if (ms >= askAt && !game && Updater.Mode(home) != "off") { askAt = ms + 86400000; loading = true; ThreadPool.QueueUserWorkItem(delegate { bool there = false; try { Updater.Know(home, Updater.Daily(home, now, out there)); } catch (Exception e) { askAt = ms + 3600000; log("The website for updates did not answer well: " + e.Message); } finally { loading = false; } if (there) Updater.Tell(home, DateTime.UtcNow); }); return false; }
             if (loading) return false; bool remote = Open();
             string from = update, todo = Updater.Turn(home, now, game, remote, from == null ? "" : Path.GetFileName(from)); if (todo == "") return false; string v = Ini.Get(Ini.Read(Path.Combine(home, Updater.KnownFile)), "version");
             try
@@ -186,7 +186,7 @@ namespace PanelApp
         // True when the note is there and nobody is at work.
         internal static bool Unfinished(string home) { Mutex m; try { if (Note.Read(home) == null) return false; if (Mutex.TryOpenExisting(Lock, out m)) { m.Dispose(); return false; } return true; } catch (Exception) { return false; } }
         // When a way back failed, for example because a program is held by something, the running parts wait six hours before they try again. The next sign-in always tries.
-        internal static bool Heal(string home) { try { string x = Path.Combine(Back(home), Launcher); if (!Unfinished(home) || !File.Exists(x) || Math.Abs(DateTime.UtcNow.Ticks - Ini.Long(Ini.Read(Path.Combine(home, StateFile)), "failed")) < TimeSpan.TicksPerHour * 6) return false; Renewal.Start(x, "--put-back"); return true; } catch (Exception) { return false; } }
+        internal static bool Heal(string home) { try { string x = Path.Combine(Back(home), Launcher); if (!Unfinished(home)) return false; if (!File.Exists(x)) { /* without the kept copies there is no way back: the note goes, so later versions are not blocked for ever */ if (Over(home, Thread.Sleep)) Problems.Note(home, "update", "An update was cut off, and the version kept for it is missing.", "If something does not run, run Fire Panel Setup again.", false); return false; } if ( Math.Abs(DateTime.UtcNow.Ticks - Ini.Long(Ini.Read(Path.Combine(home, StateFile)), "failed")) < TimeSpan.TicksPerHour * 6) return false; Renewal.Start(x, "--put-back"); return true; } catch (Exception) { return false; } }
         static string HashFile(string file) { return HashOf(File.ReadAllBytes(file)); }
         // Right down to the drive, and looked at again.
         static void Copy(string from, string to, string hash) { var b = File.ReadAllBytes(from); if (HashOf(b) != hash) throw new IOException(Path.GetFileName(from) + " is not what it should be"); using (var f = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); } if (HashFile(to) != hash) throw new IOException(Path.GetFileName(to) + " could not be written"); }
@@ -250,6 +250,10 @@ namespace PanelApp
             return Undo(home, note, "The update to version " + note.Version + " was cut off.", log, stop, start, wait);
         }
     }
+
+    // Whether the pictures still move on. One that fails now and then does not matter, half a minute of nothing else does.
+    // But not in the first ten minutes of a program: a fault that a new start does not cure must not make it start again all the time. ms counts from its start.
+    sealed class Moving { long since = -1, last; public void Went(bool well, long ms) { if (well) since = -1; else { if (since < 0 || ms - last > 5000) since = ms; last = ms; } } /* a fault from before a pause, such as a game in front, does not count on */ public bool Still(long ms) { return since < 0 || ms < 600000 || ms - last > 5000 || ms - since < 30000; } }
 
     // The sign of life for an update: which program runs, which version it is, and that its pictures go on. Written by the loop that draws, not by a guard beside it.
     // Every later version has to keep this exactly as it is, because the version before it reads it.

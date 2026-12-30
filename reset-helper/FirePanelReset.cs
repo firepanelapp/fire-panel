@@ -96,9 +96,10 @@ static class FirePanelReset
     }
     // Where the screen was last. Written only here, in a folder that needs admin rights.
     static readonly string LastFile = Path.Combine(Folder, "last.txt");
+    static void Seen(string path, int port) { try { File.WriteAllLines(LastFile, new[] { path, port.ToString() }); } catch (Exception) { } }
     static string FindSoon(out uint node, out int port, out string driver, int ms)
     {
-        var clock = Stopwatch.StartNew(); while (true) try { string p = Find(out node, out port, out driver); try { File.WriteAllLines(LastFile, new[] { p, port.ToString() }); } catch (Exception) { } return p; } catch (InvalidOperationException) { if (clock.ElapsedMilliseconds >= ms) throw; Thread.Sleep(300); }
+        var clock = Stopwatch.StartNew(); while (true) try { string p = Find(out node, out port, out driver); Seen(p, port); return p; } catch (InvalidOperationException) { if (clock.ElapsedMilliseconds >= ms) throw; Thread.Sleep(300); }
     }
     static void Revive()
     {
@@ -136,7 +137,7 @@ static class FirePanelReset
             if (a[0] == "--check")
             {
                 path = Find(out node, out port, out driver); using (var hub = CreateFileW(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) { if (hub.IsInvalid) throw new Win32Exception(); Confirm(hub, port, driver); }
-                Note("The screen was found on port " + port + ". Nothing was changed."); return 0;
+                Seen(path, port); Note("The screen was found on port " + port + ". Nothing was changed."); return 0;
             }
             if (!Same(Process.GetCurrentProcess().MainModule.FileName, Path.Combine(Folder, "FirePanelReset.exe")) || !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)) return 4;
             if (File.Exists(LogFile) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(LogFile)).TotalSeconds < 20) return 5;

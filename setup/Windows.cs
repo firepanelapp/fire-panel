@@ -29,6 +29,7 @@ class Pc
             return key != null && String.Equals(key.GetValue("InstallLocation") as string,folder,StringComparison.OrdinalIgnoreCase)
                 && String.Equals(key.GetValue("UninstallString") as string,"\"" + Path.Combine(folder,"Fire Panel Setup.exe") + "\" --remove",StringComparison.OrdinalIgnoreCase);
     }
+    public virtual Version VersionOf(string program) { try { return File.Exists(program) ? System.Reflection.AssemblyName.GetAssemblyName(program).Version : null; } catch (Exception) { return null; } }
     public virtual bool Pretend { get { return false; } }
 
     public virtual Tuple<int, string> Run(string exe, string args, int wait)
@@ -105,7 +106,7 @@ class Pc
             var request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(address);
             request.AllowAutoRedirect = false;
             request.Timeout = remaining; request.ReadWriteTimeout = Math.Min(10000,remaining);
-            request.UserAgent = "FirePanel-Setup/0.21.0";
+            request.UserAgent = "FirePanel-Setup/0.21.1";
             using (var timer = new Timer(delegate { request.Abort(); }, null, remaining, Timeout.Infinite))
             using (var response = (System.Net.HttpWebResponse)request.GetResponse()) {
                 int status = (int)response.StatusCode;
