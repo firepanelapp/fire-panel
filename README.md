@@ -1,6 +1,6 @@
 # Fire Panel
 
-Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, 1A86:5722), in a window or on any monitor. For Windows 10 and 11, 64-bit. Free, no account, no ads, no tracking.
+Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, the model that Windows lists as USB\VID_1A86&PID_5722\USB35INCHIPSV2; other screens share the first two numbers and do not work), in a window or on any monitor. For Windows 10 and 11, 64-bit. Free, no account, no ads, no tracking.
 
 It is a beta: so far it has run on one real PC, plus simulated ones in its automatic checks.
 
@@ -16,17 +16,19 @@ It is a beta: so far it has run on one real PC, plus simulated ones in its autom
 
 ## Build it
 
-Nothing to install, the compiler comes with Windows. Unpack `panel-app\fire.loop.zip` in its folder first, these are the flames.
+Nothing to install, the compiler comes with Windows. Open Windows PowerShell in this folder. The first line allows scripts in this one window only, the second unpacks the flames to `panel-app\fire.loop`.
 
-    panel-app\build.ps1
-    setup\build-setup.ps1 -Loop panel-app\fire.loop
+    Set-ExecutionPolicy -Scope Process Bypass
+    Expand-Archive panel-app\fire.loop.zip panel-app
+    .\panel-app\build.ps1
+    .\setup\build-setup.ps1 -Loop panel-app\fire.loop
 
 The checks:
 
-    panel-app\PanelApp.exe --selftest
-    setup\trial.ps1
+    .\panel-app\PanelApp.exe --selftest
+    .\setup\trial.ps1
 
-`setup\trial.ps1` tries the installer against a pretend Windows and changes nothing.
+`setup\trial.ps1` tries the installer against a pretend Windows. It installs nothing. For a few checks it starts harmless Windows programs (`ping`, `cmd`) in a temporary folder and removes that folder again.
 
 ## Updates
 
@@ -38,4 +40,4 @@ Joshua had the idea and directed the work. Claude (Anthropic), Codex (OpenAI) an
 
 ## Licenses
 
-Fire Panel: see `LICENSE`. The flames are adapted from "Kaminfeuer" by Larvis, CC BY-SA 4.0. Everything else by others is listed in `setup\Credits and licenses.txt`.
+Fire Panel: see `LICENSE`. The flames are adapted from "Kaminfeuer" by Larvis, CC BY-SA 4.0. Everything else by others is listed in `setup\Credits and licenses.txt`. The source of the PawnIO modules inside LibreHardwareMonitorLib: `docs\PawnIO.Modules-0.2.2-source.zip`.

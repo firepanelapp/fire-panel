@@ -29,6 +29,7 @@ site/img/theme-violet.png
 site/img/thispc.png
 site/index.html
 site/licenses.html
+site/PawnIO.Modules-0.2.2-source.zip
 site/privacy.html
 site/style.css
 source/frame-helper/FrameHelper.cs

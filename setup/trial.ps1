@@ -3,7 +3,7 @@
 #   trial.ps1 -Look FOLDER   also draws the window in its different states
 param([string]$Look = '')
 $ErrorActionPreference = 'Stop'; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"; $root = Split-Path $PSScriptRoot
-$at = Join-Path $PSScriptRoot "firepanel-trialbuild-$([Guid]::NewGuid().ToString('N').Substring(0,8))"; New-Item -ItemType Directory $at | Out-Null
+$at = Join-Path $PSScriptRoot "firepanel-trialbuild-$([Guid]::NewGuid().ToString('N').Substring(0,8))"; New-Item -ItemType Directory $at | Out-Null; $temp = $env:TEMP; $tmp = $env:TMP
 try {
   $env:TEMP = $at; $env:TMP = $at
   $icon = "$root\panel-app\remote.ico"
@@ -25,6 +25,7 @@ try {
   "Simulated trial took $([math]::Round($elapsed.Elapsed.TotalSeconds,1)) seconds."
   if ($Look -ne '') { & "$at\Trial.exe" --look $Look }
 } finally {
+  $env:TEMP = $temp; $env:TMP = $tmp
   $absolute = [IO.Path]::GetFullPath($at)
   if ((Split-Path $absolute -Parent) -ne $PSScriptRoot -or (Split-Path $absolute -Leaf) -notmatch '^firepanel-trialbuild-[a-f0-9]{8}$') { throw 'Unexpected trial path' }
   Remove-Item -LiteralPath $absolute -Recurse -Force

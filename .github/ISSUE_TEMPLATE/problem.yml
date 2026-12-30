@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: Version of Fire Panel
-      description: You find it in Fire Panel Remote under Settings, More.
+      description: You find it in Fire Panel Remote under Settings, More. If you built it yourself, write that instead.
   - type: textarea
     id: report
     attributes:
