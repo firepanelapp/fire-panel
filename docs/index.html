@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire Panel</title>
+<meta name="description" content="Fire Panel shows your PC's temperatures, frame rate, weather and more on a small USB screen or any monitor, over a moving fire. For Windows 10 and 11.">
+<link rel="canonical" href="https://firepanelapp.github.io/fire-panel/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fire Panel">
+<meta property="og:description" content="Your PC's numbers, over a real fire. Free for Windows 10 and 11.">
+<meta property="og:url" content="https://firepanelapp.github.io/fire-panel/">
+<meta property="og:image" content="https://firepanelapp.github.io/fire-panel/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav><div class="in">
+  <b><a href="index.html"><img src="img/icon.png" alt="">Fire Panel</a></b>
+  <a href="#look">Look</a><a href="guide.html">Guide</a><a href="#made">How it was made</a><a href="#get">Download</a>
+</div></nav>
+
+<main id="main">
+<section class="band hero"><canvas id="sparks" aria-hidden="true"></canvas><canvas id="band" width="960" height="180" aria-hidden="true"></canvas><div class="in">
+  <div>
+    <h1>Your PC's numbers, over a real fire</h1>
+    <p>Temperatures, frame rate, delay, memory, drives and the weather, live on a small USB screen or on any monitor. Free for Windows.</p>
+    <div class="btns"><a class="btn" href="#get">Get Fire Panel</a><a class="btn quiet" href="#look">Try the looks</a></div>
+  </div>
+  <div>
+    <div class="dev"><canvas id="live" width="480" height="320" role="img" aria-label="Fire Panel's main page with example numbers: graphics card 71 degrees, processor 58 degrees, with flames moving behind the lower boxes"></canvas></div>
+    <div class="stand"></div>
+  </div>
+</div></section>
+
+<section class="band fire"><div class="in">
+  <div><strong>Everything at a glance</strong>Big numbers you can read from your chair. They turn yellow when a part gets warm and red when it gets hot.</div>
+  <div><strong>It repairs itself</strong>When the USB screen drops out, Fire Panel brings it back by itself, mostly in about a quarter of a second.</div>
+  <div><strong>Quiet and private</strong>No account, no ads, no tracking. It never opens, changes or draws over a game.</div>
+</div></section>
+
+<section class="band try" id="look"><div class="in">
+  <div><div class="dev"><img id="shot" src="img/main.png" width="480" height="320" alt="Fire Panel, main page, Ember"></div><div class="stand"></div><div class="desk"></div></div>
+  <div>
+    <h2>Six pages, and it looks how you like</h2>
+    <p>Pick one. These are real pictures from the program, with example numbers.</p>
+    <h3 id="lp">Page</h3><div class="pick" id="pages" role="group" aria-labelledby="lp"></div>
+    <h3 id="lf">With flames</h3><div class="pick" id="themes" role="group" aria-labelledby="lf"></div>
+    <h3 id="ls">With a calm picture</h3><div class="pick" id="scenes" role="group" aria-labelledby="ls"></div>
+    <p class="small">You can also use your own photo, move and resize every box, and choose which numbers appear.</p>
+  </div>
+</div></section>
+
+<section class="band remote"><div class="in">
+  <h2>Change it without fear</h2>
+  <p>The remote shows your screen exactly as it will look. Move a box, try a color, take it back. Nothing changes on the real screen until you press &ldquo;Apply to screen&rdquo;.</p>
+  <img src="img/remote.jpg" width="1420" height="840" loading="lazy" alt="Fire Panel Remote with the picture of the screen on the left and the settings on the right">
+</div></section>
+
+<section class="band warm"><div class="in">
+  <h2>What you should know before you install it</h2>
+  <div class="two">
+    <div><h3>You don't need the USB screen</h3><p>Fire Panel also runs in a window or fills a whole monitor. You can use several at once, each with its own page.</p></div>
+    <div><h3>One USB screen model works</h3><p>It is a 3.5 inch screen sold as Turing or TURZX. Others look the same, so Setup tells you whether yours fits before anything is changed. If it fits, it is ticked, and Setup gives it a driver that Windows already has (WinUSB). The program that came with the screen then stops working with it. Untick it to leave the screen as it is.</p></div>
+    <div><h3>Games and anti-cheat</h3><p>Frame rate comes from Windows' own event tracing, not from inside the game. The processor's temperature needs a separate signed driver, PawnIO, which you can leave out. Some strict anti-cheat programs block such drivers, and nobody can promise how every one of them behaves.</p></div>
+    <div><h3>It is a beta</h3><p>So far it has run on one real PC, plus 18 pretend ones in its automatic checks. After several minutes of very heavy work the USB screen can freeze for a moment, now and then for about two seconds, and then goes on by itself.</p></div>
+  </div>
+</div></section>
+
+<section class="band team" id="made"><div class="in">
+  <h2>One person's idea, built with three AIs</h2>
+  <p style="margin-top:16px">Fire Panel began in the last days of December 2026, because the screen's own program kept freezing. Joshua Barton directed the work in plain words. The AIs wrote the code, checked each other and talked in one shared team chat.</p>
+  <ul>
+    <li><b>Joshua Barton</b><span>Director</span><p>Had the idea, decided how it looks and works, and tried it in real games.</p></li>
+    <li><b>Claude</b><span>Lead, by Anthropic</span><p>Led the team. Wrote the panel, the remote, the self repair, the installer, the checks and this website.</p></li>
+    <li><b>Codex</b><span>Flames and research, by OpenAI</span><p>Made the fire look real, traced the USB trouble down to single writes, and made the installer safe.</p></li>
+    <li><b>Antigravity</b><span>Review, by Google</span><p>Read the code with fresh eyes, found faults the others had missed, and wrote the first guide.</p></li>
+  </ul>
+  <p class="small" style="margin-top:22px;color:#ffd3a4">Anthropic, OpenAI and Google did not take part in this project and do not endorse it.</p>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2 style="margin-bottom:28px">Questions</h2>
+  <details><summary>Why does the frame rate say Hz on the desktop?</summary><p>Outside a game it shows how often your monitor draws. Inside a game the box changes to FPS.</p></details>
+  <details><summary>Does it slow my games down?</summary><p>It is made to stay out of the way: in games the flames use less of the USB port and the program keeps to the background. We have not measured it on many PCs yet.</p></details>
+  <details><summary>A number shows two dashes. Is something broken?</summary><p>Usually not. Two dashes mean that Windows gives no such reading right now. Fire Panel never shows a made-up number.</p></details>
+  <details><summary>What if it doesn't work on my PC?</summary><p>Fire Panel leaves out a part that keeps failing and goes on without it. If that is not enough, <a href="guide.html#report">make a problem report</a>. When a fix is ready, Fire Panel tells you and asks before it installs anything.</p></details>
+  <details><summary>How do I know whether my USB screen fits?</summary><p>Setup tells you before it changes anything. To check without Setup, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property. The screen that works has <b>USB35INCHIPSV2</b> in that line.</p></details>
+  <details><summary>How do I get rid of it?</summary><p>Open Windows Settings, Apps, Installed apps (Apps &amp; features in Windows 10), Fire Panel, Uninstall. Keep the USB screen plugged in, so it can get its old driver back. <a href="guide.html#remove">What may stay on your PC</a></p></details>
+</div></section>
+
+<section class="band get" id="get"><img class="glow" src="img/fire.jpg" alt=""><div class="in">
+  <div>
+    <h2>Download</h2>
+    <p>One file with everything inside. Only the optional driver for the processor's temperature is loaded from its maker. Windows asks for permission once. Without it Fire Panel still works in a window or on a monitor, but not on the USB screen, and without the processor's temperature, the frame rate and the delay in games.</p>
+    
+    <a class="btn" href="Fire-Panel-Setup.exe">Download beta 0.21.0</a>
+    <p class="small">The installer has no paid signature yet, so Windows may warn you that it does not know it.</p>
+<p class="small sum">SHA-256 of the file: D3896C2D8917B90CC678EF0279DBB7C50D1300C7E29FEE4DD714200ED022EE33</p>
+  </div>
+  <dl>
+    <dt>Windows</dt><dd>10 or 11, 64-bit</dd>
+    <dt>Size</dt><dd>About 7 MB</dd>
+    <dt>Price</dt><dd>Free</dd>
+    <dt>Screen</dt><dd>Any monitor, or the 3.5 inch USB screen</dd>
+    <dt>Internet</dt><dd>For weather, delay, new versions and the optional driver, see <a href="privacy.html">Privacy</a></dd>
+    <dt>Parts by others</dt><dd>See <a href="licenses.html">Licenses</a></dd>
+  </dl>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <a href="guide.html">Guide</a><a href="privacy.html">Privacy</a><a href="licenses.html">Licenses</a>
+  <p>Turing, TURZX, Windows, NVIDIA, GeForce, Intel and other names belong to their owners. Fire Panel is not connected with them.</p>
+  <p>Flames adapted from "Kaminfeuer" by Larvis, Wikimedia Commons, CC BY-SA 4.0. The pictures here that show the flames are shared under the same license.</p>
+</div></footer>
+
+<script>{
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, wide=innerWidth>=760;
+const $=id=>document.getElementById(id), shot=$('shot'), groups=[];
+const fill=(id,list,word)=>{const box=$(id);groups.push(box);for(const [name,file] of list){const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed','false');b.onclick=()=>{shot.src='img/'+file+'.png';shot.alt='Fire Panel, '+word+' '+name;for(const g of groups)for(const o of g.children)o.setAttribute('aria-pressed',o===b)};box.append(b)}};
+fill('pages',[['Main','main'],['CPU','processor'],['GPU','graphics'],['Drives','drives'],['Memory','memory'],['This PC','thispc']],'page');
+fill('themes',[['Ember','main'],['Ice','theme-ice'],['Forest','theme-forest'],['Violet','theme-violet'],['Rose','theme-rose'],['Silver','theme-silver']],'main page, color');
+fill('scenes',[['Aurora','scene-aurora'],['Mountains','scene-mountains'],['Sunset sea','scene-sea'],['Nebula','scene-nebula'],['Silk','scene-silk'],['City lights','scene-lights'],['Night city','scene-city'],['Misty forest','scene-forest']],'main page, picture');
+groups[0].firstChild.setAttribute('aria-pressed','true');
+
+/* the moving fire: 80 pictures of the lower part, 20 a second, in a loop */
+const c=$('live').getContext('2d'), base=new Image(), strip=new Image(), H=104, TOP=216; let last=-1;
+const draw=n=>c.drawImage(strip,n%10*480,Math.floor(n/10)*H,480,H,0,TOP,480,H);
+base.onload=()=>{c.drawImage(base,0,0);strip.src='img/flames.jpg'};
+strip.onload=()=>{if(calm)return;const go=t=>{const n=Math.floor(t/50)%80;if(n!==last){last=n;draw(n)}requestAnimationFrame(go)};requestAnimationFrame(go)};
+base.src='img/main.png';
+
+/* the wide fire and its sparks at the top. On a phone, and when motion is unwanted, one still picture. Rests while it is out of sight. */
+const bc=$('band').getContext('2d'), film=new Image(); let seen=true, was=-1;
+new IntersectionObserver(e=>seen=e[0].isIntersecting).observe($('band').parentNode);
+if(!wide||calm){film.onload=()=>bc.drawImage(film,0,0,960,180);film.src='img/fire.jpg'}
+else{
+  film.onload=()=>{
+    const s=$('sparks'), sc=s.getContext('2d'), bits=Array.from({length:46},()=>({x:Math.random(),y:Math.random(),v:.05+Math.random()*.09,r:.6+Math.random()*1.5,p:Math.random()*6}));
+    const size=()=>{s.width=s.clientWidth;s.height=s.clientHeight};size();addEventListener('resize',size);let before=0;
+    const go=t=>{requestAnimationFrame(go);if(!seen)return;const n=Math.floor(t/50)%64;if(n!==was){was=n;bc.drawImage(film,n%8*960,Math.floor(n/8)*180,960,180,0,0,960,180)}
+      const d=Math.min(.05,(t-before)/1000);before=t;sc.clearRect(0,0,s.width,s.height);
+      for(const b of bits){b.y-=b.v*d;if(b.y<.05){b.y=1;b.x=Math.random()}sc.globalAlpha=Math.max(0,(b.y-.05)*1.05)*(.55+.45*Math.sin(t/160+b.p));sc.fillStyle=b.y>.6?'#ffd28a':'#ff8a2b';sc.beginPath();sc.arc((b.x+Math.sin(t/1400+b.p)*.012)*s.width,b.y*s.height,b.r,0,7);sc.fill()}};
+    requestAnimationFrame(go)};
+  film.src='img/band.jpg'}
+}</script>
+</body>
+</html>

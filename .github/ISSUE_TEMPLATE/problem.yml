@@ -1,0 +1,32 @@
+name: Something is wrong
+description: Fire Panel does not do what it should
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read what you write here. Please leave out your name, address and passwords.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      placeholder: The screen went dark after ten minutes in a game.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does Fire Panel show?
+      options: ["On the 3.5 inch USB screen", "In a window or on a monitor", "Both", "It did not get that far"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Fire Panel
+      description: You find it in Fire Panel Remote under Settings, More.
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem report
+      description: In Fire Panel Remote press Settings, More, Make a problem report. It leaves out your Windows name, city and network addresses as far as Fire Panel can recognize them. Please read the text file yourself first, then paste it here if you want to. Everybody can read it.
+      render: text

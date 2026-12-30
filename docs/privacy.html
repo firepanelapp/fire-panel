@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy - Fire Panel</title>
+<meta name="description" content="What Fire Panel sends over the internet, to whom, and how to switch it off.">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav><div class="in">
+  <b><a href="index.html"><img src="img/icon.png" alt="">Fire Panel</a></b>
+  <a href="guide.html">Guide</a><a href="licenses.html">Licenses</a><a href="index.html#get">Download</a>
+</div></nav>
+<main id="main" class="band text"><div class="in">
+  <h1>Privacy</h1>
+  <p>Fire Panel has no account, no ads and no tracking. Your readings stay on your PC. The makers of Fire Panel receive nothing.</p>
+  <p>These things use the internet. As with any connection, the other side can see your internet address.</p>
+  <div class="scroll"><table>
+    <tr><th>What</th><th>Who gets it</th><th>What is sent</th><th>How to stop it</th></tr>
+    <tr><td>Weather</td><td>Open-Meteo, and in and near the United States also the US National Weather Service</td><td>The place the weather is for, as a position rounded to about a kilometer</td><td>Settings, Weather: turn off &ldquo;Weather from the internet&rdquo; and press Apply to screen. Or choose a bigger city nearby instead of your own place</td></tr>
+    <tr><td>City search</td><td>Open-Meteo</td><td>The city name you type</td><td>Don't press &ldquo;Find city&rdquo;. The search is sent at once, without Apply</td></tr>
+    <tr><td>Delay (PING)</td><td>1.1.1.1, run by Cloudflare. In an online game also the server that the game is already talking to</td><td>A tiny ping with no content, every two seconds</td><td>Paste %LOCALAPPDATA%\Programs\Fire Panel into the address bar of File Explorer. Open settings.ini there (Windows may show it only as &ldquo;settings&rdquo;), change the line to <b>ping_host=</b> with nothing behind it, and restart the PC. That stops both</td></tr>
+    <tr><td>Temperature driver, once while installing</td><td>GitHub, where its maker offers it</td><td>The request for the file, with the version of our installer</td><td>Untick &ldquo;Show the CPU temperature&rdquo; in the installer. If the driver is already on your PC, nothing is loaded</td></tr>
+    <tr><td>New versions</td><td>This website</td><td>The question what the newest version is, normally once a day, and the new version when you take it</td><td>Settings, More, New versions: choose &ldquo;Don't look&rdquo; and press Apply to screen</td></tr>
+  </table></div>
+  <h2>Automatic place</h2>
+  <p>Unless you pick a city, Fire Panel asks Windows where your PC is, because the weather is for your place. Windows only answers when location is allowed for desktop apps in its own settings. Without an answer there is no weather until you pick a city.</p>
+  <h2>Problem reports</h2>
+  <p>A report is a file on your PC, about its parts and what went wrong. Fire Panel takes out your Windows name, city and network addresses as far as it can recognize them, but something personal may remain. Please read it before you share it. Nothing is sent by itself.</p>
+  <p>After a USB fault Fire Panel may also keep small pieces of the picture it was sending, in its own folder on your PC. They are not part of a report.</p>
+  <h2>This website</h2>
+  <p>It sets no cookies and loads no fonts, scripts or counters from anywhere else. The company that hosts it may keep ordinary visit logs.</p>
+</div></main>
+<footer><div class="in"><a href="index.html">Fire Panel</a><a href="guide.html">Guide</a><a href="licenses.html">Licenses</a></div></footer>
+</body>
+</html>

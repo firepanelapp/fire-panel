@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guide - Fire Panel</title>
+<meta name="description" content="How to install Fire Panel, choose where it shows, change its look, and what to do when something looks wrong.">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav><div class="in">
+  <b><a href="index.html"><img src="img/icon.png" alt="">Fire Panel</a></b>
+  <a href="privacy.html">Privacy</a><a href="licenses.html">Licenses</a><a href="index.html#get">Download</a>
+</div></nav>
+<main id="main" class="band text"><div class="in">
+  <h1>Guide</h1>
+  <p>From the first click to your own look. What your screen shows only changes when you press <b>Apply to screen</b>, so you can try things without breaking anything.</p>
+  <p class="jump"><a href="#install">Install</a><a href="#where">Where it shows</a><a href="#look">Your look</a><a href="#update">New versions</a><a href="#wrong">Something looks wrong</a><a href="#remove">Remove it</a></p>
+
+  <h2 id="install">Install</h2>
+  <ol>
+    <li>Plug in your 3.5 inch USB screen, if you have one. Fire Panel works without it too.</li>
+    <li>Open <b>Fire-Panel-Setup.exe</b> with a normal double-click. Everything is inside, except one optional driver.</li>
+    <li>Windows may show a blue window, "Windows protected your PC". It does that with every new program that has no paid signature. If you downloaded Fire Panel from this website, press <b>More info</b>, then <b>Run anyway</b>. Not sure? The download page shows the file's SHA-256, a fingerprint you can compare.</li>
+    <li>Choose where it should show: tick <b>Show it on my small USB screen</b>, <b>Show it on my monitor, in a window</b>, or both.</li>
+    <li>Leave <b>Show the CPU temperature</b> ticked, or untick it. It needs a driver called PawnIO, which is loaded from its maker. Without it the processor box shows the load as its big number. If your PC already has PawnIO, the tick stays on.</li>
+    <li>Press <b>Install</b> and say yes when Windows asks for permission. If you say no, Fire Panel still works in a window or on a monitor, but not on the USB screen, and without the CPU temperature, the frame rate and the delay in games. You can run the installer again later for the rest. In a Windows account without admin rights there is no CPU temperature, no frame rate, no delay in games and no repair of a fully frozen USB screen.</li>
+  </ol>
+  <p>Fire Panel starts right away, and again each time you sign in. <b>Fire Panel Remote</b> is on your desktop and in the Start menu.</p>
+
+  <h2 id="where">Choose where it shows</h2>
+  <p>Open Fire Panel Remote, press <b>Settings</b>, then <b>Screens</b>. Turn on every screen that should show it, pick a page for each and press <b>Apply to screen</b>. With several monitors, press <b>Which is which? Show the numbers</b> and each one shows its number.</p>
+  <p>To close it on a monitor, right-click it there and choose <b>Close it on this monitor</b>. In a window the same menu says <b>Close this window</b>, and the X does the same. It then stays closed, also after a restart, until you turn it on again under <b>Screens</b>. A double-click opens the remote. It never lies over a game.</p>
+
+  <h2 id="look">Make it yours</h2>
+  <figure><img src="img/remote.jpg" width="1420" height="840" alt="Fire Panel Remote: a picture of the screen on the left, the settings on the right"><figcaption>The remote shows your screen as it will look. Your screen changes when you press Apply to screen.</figcaption></figure>
+  <div class="two">
+    <div><h3>Style, Colors, Flames</h3><p>Moving flames, a calm picture, your own photo or a plain color. For a picture or a plain color press <b>Plain</b> under Style. The Flames tab then becomes <b>Background</b>, where you choose it. One click changes all colors, or pick each one.</p></div>
+    <div><h3>Boxes</h3><p>Drag a box in the picture to move it, drag a white corner to change its size, or hide it.</p></div>
+    <div><h3>Readings</h3><p>Choose which numbers each box shows, and which graphics card or drive it follows. In the GPU and CPU boxes on the main page, the upright bar on the left is the temperature and the bar along the bottom is the load.</p></div>
+    <div><h3>Weather</h3><p>Search for your city, and choose °F or °C and a 12 or 24 hour clock. You can also switch the weather off.</p></div>
+    <div><h3>Picture and Movement</h3><p>Brightness, dimming at night, which way up the picture is, and how fast the flames move.</p></div>
+    <div><h3>Saved looks</h3><p>Under More you can keep a look under a name and load it again later.</p></div>
+  </div>
+
+  <h2 id="update">New versions</h2>
+  <p>Normally once a day, Fire Panel asks this website whether there is a newer version. When there is one, it tells you once and you decide. Under <b>Settings, More, New versions</b> you can choose <b>Ask me first</b>, <b>Install it by itself</b> or <b>Don't look</b>. Now and then a version needs its new installer. Then Fire Panel only offers to open the download page.</p>
+  <p>Before a new version is used, Fire Panel checks that it really comes from us. If it doesn't run on your PC, Fire Panel puts the old one back.</p>
+
+  <h2 id="wrong">When something looks wrong</h2>
+  <h3>The USB screen blinked or stopped for a moment</h3>
+  <p>That is a dropout on the USB connection. Fire Panel repairs it by itself, mostly in about a quarter of a second and now and then in about two.</p>
+  <h3>The USB screen stays frozen</h3>
+  <p>Wait half a minute. If it is still frozen, open <b>Settings, More</b> and press <b>Restart the USB screen</b>.</p>
+  <h3>The USB screen stays dark</h3>
+  <p>Close the program that came with the screen, because only one can use it. If the screen was not plugged in when you installed Fire Panel, plug it in and run the installer once more. If you no longer have it, download it again.</p>
+  <h3>A number shows two dashes</h3>
+  <p>Windows gives no such reading right now. Frame rate and delay may need a moment after a game starts. If the processor's temperature is missing, its driver was not installed, or an anti-cheat program is blocking it.</p>
+  <h3 id="report">It still doesn't work</h3>
+  <p>Fire Panel could only be tried on one real PC so far, so your report truly helps. Under <b>Settings, More</b> press <b>Make a problem report</b>. That writes a text file. Your Windows name, city and network addresses are left out as far as Fire Panel can recognize them. Please read it yourself first, then send it to us if you want to. Once we know the fault, everyone gets the fix with the next version.</p>
+  <p>If the remote does not open, choose <b>Fire Panel Report</b> in the Start menu. It writes the same kind of file to your desktop.</p>
+  
+  <p class="small">Send it here: <a href="https://github.com/firepanelapp/fire-panel/issues">problem reports</a>. Everybody can read them there.</p>
+
+  <h2 id="remove">Remove it</h2>
+  <p>Open Windows Settings, Apps, Installed apps (Apps &amp; features in Windows 10), Fire Panel, and press <b>Uninstall</b>, then <b>Remove</b>. Leave the USB screen plugged in and close its old program, so it can get its old driver back.</p>
+  <p>If that does not work, you can choose <b>Remove anyway</b>. The screen then keeps the new driver. To get the old one back later, plug the screen in, install Fire Panel once more and remove it again.</p>
+  <p>These stay on your PC unless you delete them: your settings and places (tick <b>Also delete my settings and saved places</b> to remove them), saved looks, pictures you added and problem reports. They lie in <b>%LOCALAPPDATA%\Programs\Fire Panel</b>. Paste that line into the address bar of File Explorer to open the folder, then delete what is inside. A report from the Start menu lies on your desktop. The PawnIO driver has its own entry under Installed apps, because other programs may use it.</p>
+</div></main>
+<footer><div class="in"><a href="index.html">Fire Panel</a><a href="privacy.html">Privacy</a><a href="licenses.html">Licenses</a></div></footer>
+</body>
+</html>
