@@ -74,19 +74,19 @@ namespace PanelApp
         static Look Best(Look l) { l["flame_file"] = ""; return l; }
         // ---- changing
         // Every setting waits for Apply, also the weather place and the monitors, which are kept in files of their own. (Owner, 28 December 2026.)
-        string newPlace, newMode; Screens wall;      // null: not changed
-        bool Dirty { get { return !draft.Same(saved) || newPlace != null || newMode != null || wall != null; } }
-        void Drop() { draft = saved.Copy(); newPlace = newMode = null; wall = null; }
-        string Snap() { return draft.Text() + "\u0001" + newPlace + "\u0001" + ((wall ?? wallFrom) == null ? "" : (wall ?? wallFrom).Text()) + "\u0001" + newMode; }
+        string newPlace, newMode, newCount; Screens wall;      // null: not changed
+        bool Dirty { get { return !draft.Same(saved) || newPlace != null || newMode != null || newCount != null || wall != null; } }
+        void Drop() { draft = saved.Copy(); newPlace = newMode = newCount = null; wall = null; }
+        string Snap() { return draft.Text() + "\u0001" + newPlace + "\u0001" + ((wall ?? wallFrom) == null ? "" : (wall ?? wallFrom).Text()) + "\u0001" + newMode + "\u0001" + newCount; }
         void Remember() { string t = Snap(); if (before.Count == 0 || before.Peek() != t) before.Push(t); }
         // Somebody else changed the screens meanwhile, for example closed the window by hand. That goes into every remembered step, so an Undo never takes it back.
         void Rebase(Screens was, Screens now) { if (was == null || was.Same(now)) return; var all = before.ToArray(); before.Clear(); for (int i = all.Length - 1; i >= 0; i--) { var x = all[i].Split((char)1); if (x[2] != "") x[2] = Screens.Merge(was, now, Screens.Read(x[2])).Text(); before.Push(string.Join("\u0001", x)); } }
         void Change(Action what) { Remember(); what(); stale = true; Status(); }
-        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; townNote = null; break; } stale = true; Rebuild(); }
+        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; newCount = x[4] == "" ? null : x[4]; townNote = null; break; } stale = true; Rebuild(); }
         bool Apply() { if (!SaveLook()) return false; SendPage(); return true; }
         bool SaveLook()
         {
-            try { if (newPlace != null) { Places.Save(PlaceFile, newPlace); newPlace = null; townNote = null; skyLast = null; } if (newMode != null) { if (!Updater.Choose(lookHome, "mode", newMode)) throw new IOException("the choice for new versions could not be saved"); newMode = null; } SaveWall(); draft.Save(lookFile); saved = draft.Copy(); sentAt = clock.ElapsedMilliseconds; trouble = null; Status(); return true; }
+            try { if (newPlace != null) { Places.Save(PlaceFile, newPlace); newPlace = null; townNote = null; skyLast = null; } if (newMode != null || newCount != null) { if (!Updater.Choose(lookHome, "mode", newMode, "count", newCount)) throw new IOException("the choice for new versions could not be saved"); newMode = newCount = null; } SaveWall(); draft.Save(lookFile); saved = draft.Copy(); sentAt = clock.ElapsedMilliseconds; trouble = null; Status(); return true; }
             catch (Exception e) { trouble = "Could not save: " + e.Message; Status(); return false; }
         }
         // One press from any tab: everything as it was at the start. Like every other change it waits for Apply, and Undo takes it back. Saved looks stay.

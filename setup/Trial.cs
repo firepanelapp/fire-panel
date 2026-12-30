@@ -148,7 +148,7 @@ static class Trial
             string home = Setup.To;
             string[] programs={"Fire Panel.exe","Fire Panel Remote.exe","PanelApp.exe"};
             string[] keep={"updates\\mine\\offer.txt","updates\\back\\personal.txt","updates\\0.21.0\\personal.txt","updates\\0.21.0\\mine\\offer.txt","Fire Panel.exe.notes.old","Fire Panel.exe.12345.old","Fire Panel.exe.previous.notes.old","Fire Panel.exe.1.old.txt","updates\\1.2\\PanelApp.exe"};
-            string[] remove=programs.SelectMany(n=>new[]{n+".previous",n+".new",n+".639342310919558032.old",n+".previous.639342310919558032.old","updates\\0.21.0\\"+n}).Concat(new[]{"updates\\0.21.0\\offer.txt","offer.ini","update.ini","update.pending","updates\\back\\PanelApp.exe","updates\\back\\Fire Panel.exe","updates\\0.21.1.4\\offer.txt"}).ToArray();
+            string[] remove=programs.SelectMany(n=>new[]{n+".previous",n+".new",n+".639342310919558032.old",n+".previous.639342310919558032.old","updates\\0.21.0\\"+n}).Concat(new[]{"updates\\0.21.0\\offer.txt","offer.ini","count.ini","update.ini","update.pending","updates\\back\\PanelApp.exe","updates\\back\\Fire Panel.exe","updates\\0.21.1.4\\offer.txt"}).ToArray();
             foreach (string file in keep.Concat(remove).Concat(new[]{"updates.ini"})) {
                 string dest=Path.Combine(home,file);
                 Directory.CreateDirectory(Path.GetDirectoryName(dest));

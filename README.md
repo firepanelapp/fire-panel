@@ -32,7 +32,9 @@ The checks:
 
 ## Updates
 
-A build of your own does not look for updates, because it has no address and no key. Official ones ask once a day and take only files that are signed. That question goes to a file of the newest release here, so GitHub counts it, at most once a day for each PC. The first question of a new installation goes to a second file. We see only these two totals, and how often the installer was downloaded. With "Don't look" nothing is asked or counted.
+A build of your own does not look for updates, because it has no address and no key. Official ones ask the website once a day and take only files that are signed.
+
+To estimate how many PCs use it, an official one also loads one tiny file from the release `counter` here, once a day for each Windows account. On the first day after an installation it is another file instead. GitHub counts how often they are loaded, and those totals are all we see. No name or number of the PC is sent. It can be switched off by itself under Settings, More, and with `Don't look` for new versions neither happens. The code is `Updater.Tell` in `panel-app\Updater.cs`.
 
 ## Who made it
 

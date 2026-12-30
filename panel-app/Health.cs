@@ -33,7 +33,9 @@ namespace PanelApp
             }
             else { Note("You have version " + VersionNow + "." + (lookNote == null ? "" : " " + lookNote)); Button("Look for a newer one now", 14, 360, LookNow); at += 40; }
             int now = Array.IndexOf(Updater.Modes, newMode ?? Updater.Mode(lookHome)); Choice("When there is one", new List<object> { "Ask me first", "Install it by itself", "Don\u0027t look" }, now, i => { Remember(); newMode = Updater.Modes[i] == Updater.Mode(lookHome) ? null : Updater.Modes[i]; Status(); }).Name = "updates";
-            Note("Fire Panel asks once a day. It sends nothing about you or your PC. GitHub counts how often it is asked, we see only the totals.");
+            Note("Fire Panel asks its website once a day. It sends nothing about you or your PC.");
+            var count = Add(new Flip { Text = "Help count how many PCs use it", On = (newCount ?? (Updater.Counts(lookHome) ? "on" : "off")) == "on", Name = "count" }, 14, 360, 30); count.Changed += delegate { Remember(); newCount = count.On == Updater.Counts(lookHome) ? null : count.On ? "on" : "off"; Status(); }; at += 31;
+            Note("Once a day a tiny file is loaded from GitHub, which counts it. We see only the total. With \u201cDon\u0027t look\u201d nothing is counted.");
         }
         void LookNow()
         {
@@ -64,7 +66,7 @@ namespace PanelApp
             {
                 Updater.Feed = "https://example.org/offer.txt"; Updater.Key = "test"; form.Rebuild(); check(form.Find<Pick>("updates").Index == 0, "new versions are asked about first, unless something else is chosen"); var o = new Offer { Version = new Version("99.0.0"), News = "Works on more screens." }; Updater.Know(home, o); form.Rebuild(); photo("5e-update");
                 Question = t => false; form.Press("Update now"); check(!form.agreed && Updater.Turn(home, Assembly.GetExecutingAssembly().GetName().Version, false, false, "") == "ask", "without a yes nothing is loaded"); Question = null; form.Press("Update now"); check(form.agreed && Updater.Turn(home, Assembly.GetExecutingAssembly().GetName().Version, false, false, "") == "load", "a yes in the remote starts the update"); form.agreed = false;
-                form.Find<Pick>("updates").Choose(2); check(form.Dirty && Updater.Mode(home) == "ask", "the choice about new versions waits for Apply"); form.Undo(); check(!form.Dirty, "and can be undone"); form.Find<Pick>("updates").Choose(1); check(form.Apply() && Updater.Mode(home) == "auto" && !form.Dirty, "and Apply saves it");
+                form.Find<Pick>("updates").Choose(2); check(form.Dirty && Updater.Mode(home) == "ask", "the choice about new versions waits for Apply"); form.Undo(); check(!form.Dirty, "and can be undone"); form.Find<Pick>("updates").Choose(1); check(form.Apply() && Updater.Mode(home) == "auto" && !form.Dirty, "and Apply saves it"); var flip = form.Find<Flip>("count"); check(flip.On, "a PC is counted unless somebody switches it off"); form.InvokeOnClick(flip, EventArgs.Empty); check(form.Dirty && Updater.Counts(home), "that waits for Apply too"); form.Undo(); check(!form.Dirty && form.Find<Flip>("count").On, "can be undone too"); form.InvokeOnClick(form.Find<Flip>("count"), EventArgs.Empty); check(form.Apply() && !Updater.Counts(home) && Updater.Mode(home) == "auto" && !form.Dirty && !form.Find<Flip>("count").On, "and switched off for good, while new versions still come"); photo("5f-count");
             }
             finally { Question = null; Updater.Feed = Updater.Key = ""; form.agreed = false; foreach (string f in new[] { Updater.ChoiceFile, Updater.KnownFile }) try { File.Delete(Path.Combine(home, f)); } catch (Exception) { } form.Rebuild(); }
         }

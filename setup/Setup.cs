@@ -493,7 +493,7 @@ static class Setup
         if (present) {
         var mine = Names("app").Where(n => settings || n != "settings.ini").ToList(); mine.AddRange(new[] { "setup.log", "reset.txt.ok", "spare\\settings.ini", "spare\\fire.loop", "spare\\settings.ini.new", "spare\\fire.loop.new" }); if (settings) mine.AddRange(new[] { "look.ini", "place.ini", "screens.ini", "page.txt", "remote.ini", "limits.txt", "panel.log", "reset.txt", "start.ini", "this-pc.ini", "problems.txt", "updates.ini", "settings.damaged.ini" });
         bool left = false;
-        mine.AddRange(new[]{"offer.ini","update.ini",PendingFile,NoTemp}); if (Full) Os.AtSignIn(UpdateName, null);
+        mine.AddRange(new[]{"offer.ini","count.ini","update.ini",PendingFile,NoTemp}); if (Full) Os.AtSignIn(UpdateName, null);
         var versionFolders = new List<string>();
         string updates = Path.Combine(To,"updates");
         string[] programs = Apps.Select(n => n + ".exe").ToArray();
