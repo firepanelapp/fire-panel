@@ -27,7 +27,7 @@ namespace PanelApp
         {
             if (!Updater.On) return false; if (Updater.Pending(home)) { if (ms < healAt) return false; healAt = ms + 1800000; return Updater.Heal(home); }      // first the way back, nothing else
             if (failing && !sooner) { sooner = true; askAt = Math.Min(askAt, 60000); }
-            if (ms >= askAt && Updater.Mode(home) != "off") { askAt = ms + 86400000; loading = true; ThreadPool.QueueUserWorkItem(delegate { try { Updater.Know(home, Updater.Newer(home, now)); } catch (Exception e) { askAt = ms + 3600000; log("The website for updates did not answer well: " + e.Message); } finally { loading = false; } }); return false; }
+            if (ms >= askAt && Updater.Mode(home) != "off") { askAt = ms + 86400000; loading = true; ThreadPool.QueueUserWorkItem(delegate { try { Updater.Know(home, Updater.Daily(home, now, DateTime.UtcNow)); } catch (Exception e) { askAt = ms + 3600000; log("The website for updates did not answer well: " + e.Message); } finally { loading = false; } }); return false; }
             if (loading) return false; bool remote = Open();
             string from = update, todo = Updater.Turn(home, now, game, remote, from == null ? "" : Path.GetFileName(from)); if (todo == "") return false; string v = Ini.Get(Ini.Read(Path.Combine(home, Updater.KnownFile)), "version");
             try
@@ -43,7 +43,11 @@ namespace PanelApp
 
     public static class Updater
     {
-        public static string Feed = "", Key = ""; public static Func<string, int, byte[]> Load = Web;
+        public static string Feed = "", Key = "";
+        // Where GitHub counts how often the offer is asked for. The same signed offer lies there twice: one is for the very first question of a new installation, one for every later day.
+        // Nothing else is told, and the makers only see the two totals. Whoever chose not to look for new versions is never counted.
+        public static string Tally = ""; public const string FirstFile = "update-check-first.txt", DayFile = "update-check.txt";
+        public static Func<string, int, byte[]> Load = Web;
         public static readonly string[] Names = { "PanelApp.exe", "Fire Panel.exe", "Fire Panel Remote.exe" };
         const string OfferFile = "offer.txt", StateFile = "update.ini"; public static bool On { get { return Feed != "" && Key != ""; } }
 
@@ -51,7 +55,7 @@ namespace PanelApp
         public const string ChoiceFile = "updates.ini", KnownFile = "offer.ini"; public static readonly string[] Modes = { "ask", "auto", "off" };
         public static string Mode(string home) { string m = Ini.Get(Ini.Read(Path.Combine(home, ChoiceFile)), "mode"); return Array.IndexOf(Modes, m) < 0 ? "ask" : m; }
         public static bool Choose(string home, string key, string value) { string f = Path.Combine(home, ChoiceFile); var d = Ini.Read(f); d[key] = value; return Ini.Write(f, d); }
-        public static void Know(string home, Offer o) { string f = Path.Combine(home, KnownFile); var d = Ini.Read(f); string v = o == null ? "" : o.Version.ToString(); if (Ini.Get(d, "version") == v && o != null && Ini.Get(d, "news") == o.News && Ini.Get(d, "page") == o.Page || o == null && d.Count == 0) return; string asked = Ini.Get(d, "asked"); d.Clear(); d["version"] = v; if (asked != "") d["asked"] = asked; if (o != null) { d["news"] = o.News; d["page"] = o.Page; } Ini.Write(f, d); }
+        public static void Know(string home, Offer o) { string f = Path.Combine(home, KnownFile); var d = Ini.Read(f); string v = o == null ? "" : o.Version.ToString(); if (Ini.Get(d, "version") == v && o != null && Ini.Get(d, "news") == o.News && Ini.Get(d, "page") == o.Page || o == null && d.Count == 0) return; string asked = Ini.Get(d, "asked"), counted = Ini.Get(d, "counted"); d.Clear(); d["version"] = v; if (asked != "") d["asked"] = asked; if (counted != "") d["counted"] = counted; if (o != null) { d["news"] = o.News; d["page"] = o.Page; } Ini.Write(f, d); }
         public static void Asked(string home, string version) { string f = Path.Combine(home, KnownFile); var d = Ini.Read(f); d["asked"] = version; Ini.Write(f, d); }
         // The newer version that waits, or null.
         public static Dictionary<string, string> Waiting(string home, Version now) { if (!On) return null; var d = Ini.Read(Path.Combine(home, KnownFile)); Version v; string s = Ini.Get(d, "version"); return !Version.TryParse(s, out v) || Full(v) <= Full(now) || Ini.Get(Ini.Read(Path.Combine(home, StateFile)), "bad") == s ? null : d; }
@@ -66,8 +70,19 @@ namespace PanelApp
 
         static byte[] Web(string url, int most)
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; var q = (HttpWebRequest)WebRequest.Create(url); q.Timeout = q.ReadWriteTimeout = 30000; q.UserAgent = "FirePanel"; q.AllowAutoRedirect = false;
-            using (var a = (HttpWebResponse)q.GetResponse()) using (var s = a.GetResponseStream()) using (var m = new MemoryStream()) { if (a.StatusCode != HttpStatusCode.OK) throw new IOException("The website answered " + (int)a.StatusCode); var b = new byte[65536]; int n; while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > most) throw new IOException("too large"); } return m.ToArray(); }
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; var q = (HttpWebRequest)WebRequest.Create(url); q.Timeout = q.ReadWriteTimeout = 30000; q.UserAgent = "FirePanel"; q.AllowAutoRedirect = false; bool tally = Tally != "" && url.StartsWith(Tally, StringComparison.Ordinal);
+            // Only the counted address sends us on, from GitHub to the place where GitHub keeps its files. Nobody else may.
+            for (int hop = 0; tally && hop < 4; hop++) using (var a = (HttpWebResponse)q.GetResponse())
+            {
+                int code = (int)a.StatusCode; if (code < 300 || code > 399) return Body(a, most); Uri to; if (!Uri.TryCreate(q.RequestUri, a.Headers["Location"] ?? "", out to) || !Trusted(to)) throw new IOException("sent on to a strange place");
+                var next = (HttpWebRequest)WebRequest.Create(to); next.Timeout = next.ReadWriteTimeout = 30000; next.UserAgent = "FirePanel"; next.AllowAutoRedirect = false; q = next;
+            }
+            if (tally) throw new IOException("sent on too often"); using (var a = (HttpWebResponse)q.GetResponse()) return Body(a, most);
+        }
+        internal static bool Trusted(Uri u) { return u.Scheme == "https" && u.IsDefaultPort && u.UserInfo == "" && (u.Host == "github.com" || u.Host.EndsWith(".githubusercontent.com", StringComparison.Ordinal)); }
+        static byte[] Body(HttpWebResponse a, int most)
+        {
+            using (var s = a.GetResponseStream()) using (var m = new MemoryStream()) { if (a.StatusCode != HttpStatusCode.OK) throw new IOException("The website answered " + (int)a.StatusCode); var b = new byte[65536]; int n; while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > most) throw new IOException("too large"); } return m.ToArray(); }
         }
         static string Hex(byte[] b) { var s = new StringBuilder(); foreach (byte x in b) s.Append(x.ToString("X2")); return s.ToString(); }
         static string HashOf(byte[] b) { using (var h = SHA256.Create()) return Hex(h.ComputeHash(b)); }
@@ -90,9 +105,20 @@ namespace PanelApp
         static bool Whole(string folder, Offer o) { try { foreach (var f in o.Files) { var b = File.ReadAllBytes(Path.Combine(folder, f.Name)); if (b.Length != f.Size || HashOf(b) != f.Hash) return false; } return true; } catch (Exception) { return false; } }
 
         // Only asks. Null: there is no newer version, or it did not run on this PC before.
-        public static Offer Newer(string home, Version now)
+        public static Offer Newer(string home, Version now, string from = null)
         {
-            if (!On) return null; if (!Feed.StartsWith("https://", StringComparison.Ordinal)) throw new InvalidDataException("the address is not safe"); var o = Parse(Encoding.UTF8.GetString(Load(Feed, 65536)), Key); var state = Ini.Read(Path.Combine(home, StateFile)); return Full(o.Version) <= Full(now) || Ini.Get(state, "bad") == o.Version.ToString() ? null : o;
+            if (!On) return null; if (!(from ?? Feed).StartsWith("https://", StringComparison.Ordinal)) throw new InvalidDataException("the address is not safe"); var o = Parse(Encoding.UTF8.GetString(Load(from ?? Feed, 65536)), Key); var state = Ini.Read(Path.Combine(home, StateFile)); return Full(o.Version) <= Full(now) || Ini.Get(state, "bad") == o.Version.ToString() ? null : o;
+        }
+        // The question of the day. At most one a day is counted, however often the PC is started. When GitHub does not answer well, the website is asked as always.
+        public static Offer Daily(string home, Version now, DateTime day)
+        {
+            // Somebody may have chosen not to be asked. As long as that cannot be read, nothing is asked at all, and it is tried again later.
+            var choice = new Dictionary<string, string>(); if (!Note.Take(Path.Combine(home, ChoiceFile), choice)) throw new IOException("the choice about new versions is held by another program"); if (Ini.Get(choice, "mode") == "off") return null;
+            string f = Path.Combine(home, KnownFile), today = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); var d = new Dictionary<string, string>(); if (!On || Tally == "" || !Note.Take(f, d)) return Newer(home, now);
+            // It is written down before it is asked, so a PC is never counted twice. Without an answer it is taken back.
+            string last = Ini.Get(d, "counted"); if (last == today) return Newer(home, now); d["counted"] = today; if (!Ini.Write(f, d)) return Newer(home, now);
+            try { return Newer(home, now, Tally + (last == "" ? FirstFile : DayFile)); } catch (Exception) { if (last == "") d.Remove("counted"); else d["counted"] = last; Ini.Write(f, d); }
+            return Newer(home, now);
         }
         // Loads it completely. Nothing that runs is touched here.
         public static string Fetch(string home, Version now) { var o = Newer(home, now); return o == null || o.Page != "" ? null : Get(home, o); }

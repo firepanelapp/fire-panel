@@ -17,7 +17,7 @@
 </div></nav>
 <main id="main" class="band text"><div class="in">
   <h1>Privacy</h1>
-  <p>Fire Panel has no account, no ads and no tracking. Your readings stay on your PC. The makers of Fire Panel receive nothing.</p>
+  <p>Fire Panel has no account, no ads and no tracking. Your readings stay on your PC. We, the makers, see only three totals: how often the installer was downloaded, how many new installations asked for updates for the first time, and how many PCs ask on a day. We never see who you are, where you are or anything about your PC.</p>
   <p>These things use the internet. As with any connection, the other side can see your internet address.</p>
   <div class="scroll"><table>
     <tr><th>What</th><th>Who gets it</th><th>What is sent</th><th>How to stop it</th></tr>
@@ -25,7 +25,7 @@
     <tr><td>City search</td><td>Open-Meteo</td><td>The city name you type</td><td>Don't press &ldquo;Find city&rdquo;. The search is sent at once, without Apply</td></tr>
     <tr><td>Delay (PING)</td><td>1.1.1.1, run by Cloudflare. In an online game also the server that the game is already talking to</td><td>A tiny ping with no content, every two seconds</td><td>Paste %LOCALAPPDATA%\Programs\Fire Panel into the address bar of File Explorer. Open settings.ini there (Windows may show it only as &ldquo;settings&rdquo;), change the line to <b>ping_host=</b> with nothing behind it, and restart the PC. That stops both</td></tr>
     <tr><td>Temperature driver, once while installing</td><td>GitHub, where its maker offers it</td><td>The request for the file, with the version of our installer</td><td>Untick &ldquo;Show the CPU temperature&rdquo; in the installer. If the driver is already on your PC, nothing is loaded</td></tr>
-    <tr><td>New versions</td><td>This website</td><td>The question what the newest version is, normally once a day, and the new version when you take it</td><td>Settings, More, New versions: choose &ldquo;Don't look&rdquo; and press Apply to screen</td></tr>
+    <tr><td>New versions</td><td>GitHub, which also hosts this website</td><td>The question what the newest version is, normally once a day, and the new version when you take it. GitHub counts the questions, at most one a day for each PC, and the first one of a new installation separately. That is how we know how many PCs use Fire Panel. No name, number or detail of your PC is sent along</td><td>Settings, More, New versions: choose &ldquo;Don't look&rdquo; and press Apply to screen. Then nothing is asked or counted</td></tr>
   </table></div>
   <h2>Automatic place</h2>
   <p>Unless you pick a city, Fire Panel asks Windows where your PC is, because the weather is for your place. Windows only answers when location is allowed for desktop apps in its own settings. Without an answer there is no weather until you pick a city.</p>
@@ -33,7 +33,7 @@
   <p>A report is a file on your PC, about its parts and what went wrong. Fire Panel takes out your Windows name, city and network addresses as far as it can recognize them, but something personal may remain. Please read it before you share it. Nothing is sent by itself.</p>
   <p>After a USB fault Fire Panel may also keep small pieces of the picture it was sending, in its own folder on your PC. They are not part of a report.</p>
   <h2>This website</h2>
-  <p>It sets no cookies and loads no fonts, scripts or counters from anywhere else. The company that hosts it may keep ordinary visit logs.</p>
+  <p>It sets no cookies and loads no fonts, scripts or counters from anywhere else. It is hosted by GitHub, which may keep ordinary visit logs. We do not get them. The download comes from GitHub too, and GitHub counts it.</p>
 </div></main>
 <footer><div class="in"><a href="index.html">Fire Panel</a><a href="guide.html">Guide</a><a href="licenses.html">Licenses</a></div></footer>
 </body>

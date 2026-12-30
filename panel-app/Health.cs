@@ -33,7 +33,7 @@ namespace PanelApp
             }
             else { Note("You have version " + VersionNow + "." + (lookNote == null ? "" : " " + lookNote)); Button("Look for a newer one now", 14, 360, LookNow); at += 40; }
             int now = Array.IndexOf(Updater.Modes, newMode ?? Updater.Mode(lookHome)); Choice("When there is one", new List<object> { "Ask me first", "Install it by itself", "Don\u0027t look" }, now, i => { Remember(); newMode = Updater.Modes[i] == Updater.Mode(lookHome) ? null : Updater.Modes[i]; Status(); }).Name = "updates";
-            Note("Fire Panel asks its website once a day. It sends nothing about you or your PC.");
+            Note("Fire Panel asks once a day. It sends nothing about you or your PC. GitHub counts how often it is asked, we see only the totals.");
         }
         void LookNow()
         {

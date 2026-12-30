@@ -32,7 +32,7 @@ The checks:
 
 ## Updates
 
-A build of your own does not look for updates, because it has no address and no key. Official ones ask the website once a day and take only files that are signed.
+A build of your own does not look for updates, because it has no address and no key. Official ones ask once a day and take only files that are signed. That question goes to a file of the newest release here, so GitHub counts it, at most once a day for each PC. The first question of a new installation goes to a second file. We see only these two totals, and how often the installer was downloaded. With "Don't look" nothing is asked or counted.
 
 ## Who made it
 

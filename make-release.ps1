@@ -1,6 +1,6 @@
 # Makes a complete release out of the source, on this PC only. It uploads nothing.
 #   make-release.ps1 -Site https://NAME.github.io/fire-panel/ -Reports https://github.com/NAME/fire-panel/issues -Name "YOUR NAME" -KeyFile FILE -Web FOLDER -Loop FILE -Out FOLDER
-# Out\site is the website, Out\source the source with its license, Out\repo both together the way GitHub wants them (Pages from the folder docs).
+# Out\release holds the three files for the release on GitHub, Out\site is the website, Out\source the source with its license, Out\repo both together the way GitHub wants them (Pages from the folder docs).
 param([Parameter(Mandatory)][string]$Site, [Parameter(Mandatory)][string]$Reports, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$KeyFile, [Parameter(Mandatory)][string]$Web, [Parameter(Mandatory)][string]$Loop, [Parameter(Mandatory)][string]$Out, [string]$News = '')
 $ErrorActionPreference = 'Stop'; $here = $PSScriptRoot; $utf = New-Object Text.UTF8Encoding($false)
 if ($Site -notmatch '^https://[^ ]+/$' -or $Reports -notmatch '^https://') { throw 'The addresses need https, and the site a / at the end.' }
@@ -22,7 +22,8 @@ $license = [IO.File]::ReadAllText("$here\setup\License of Fire Panel.txt").Repla
 # 2. the address and the public key for updates, then build
 Add-Type -AssemblyName System.Security; $r = New-Object Security.Cryptography.RSACryptoServiceProvider((New-Object Security.Cryptography.CspParameters(24))); $r.PersistKeyInCsp = $false
 $r.FromXmlString($utf.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyFile), $null, 'CurrentUser'))); $public = $r.ToXmlString($false); $r.Dispose()
-Put-Text "$src\panel-app\Updater.cs" 'public static string Feed = "", Key = "";' "public static string Feed = `"${Site}offer.txt`", Key = `"$public`";"
+$tally = ($Reports -replace '/issues$', '') + '/releases/latest/download/'
+Put-Text "$src\panel-app\Updater.cs" 'public static string Feed = "", Key = "";' "public static string Feed = `"${Site}offer.txt`", Key = `"$public`";"; Put-Text "$src\panel-app\Updater.cs" 'public static string Tally = "";' "public static string Tally = `"$tally`";"
 $b = & "$src\panel-app\build.ps1"; if (@($b | Where-Object { $_ -match 'exit 0$' }).Count -ne 3) { throw "build: $b" }
 $b = & "$src\setup\build-setup.ps1" -Loop "$src\panel-app\fire.loop" -Out "$src\Fire Panel Setup.exe"; $b | Where-Object { $_ -match '^setup ready|error' }
 & "$src\setup\inspect-setup.ps1" -Loop "$src\panel-app\fire.loop"
@@ -37,7 +38,7 @@ foreach ($p in 'guide', 'privacy', 'licenses') { Put-Text "$web2\$p.html" '<div 
 Put-Text "$web2\index.html" '<!-- release: what a shared link shows -->' "<link rel=`"canonical`" href=`"$Site`">`n<meta property=`"og:type`" content=`"website`">`n<meta property=`"og:title`" content=`"Fire Panel`">`n<meta property=`"og:description`" content=`"Your PC's numbers, over a real fire. Free for Windows 10 and 11.`">`n<meta property=`"og:url`" content=`"$Site`">`n<meta property=`"og:image`" content=`"${Site}img/share.jpg`">`n<meta property=`"og:image:width`" content=`"1200`">`n<meta property=`"og:image:height`" content=`"630`">`n<meta name=`"twitter:card`" content=`"summary_large_image`">"
 Put-Text "$web2\404.html" '<!-- release: where the pages are -->' "<base href=`"$Site`">"
 Put-Text "$web2\index.html" '<!-- release: replace this line with the real link, the size and the SHA-256 of the file -->' ''
-Put-Text "$web2\index.html" '<a class="btn" aria-disabled="true" role="link">Not released yet</a>' "<a class=`"btn`" href=`"Fire-Panel-Setup.exe`">Download beta $v</a>"
+Put-Text "$web2\index.html" '<a class="btn" aria-disabled="true" role="link">Not released yet</a>' "<a class=`"btn`" href=`"${tally}Fire-Panel-Setup.exe`">Download beta $v</a>"
 Put-Text "$web2\index.html" '<dd>About 6 MB</dd>' "<dd>About $mb MB</dd>"
 Put-Text "$web2\index.html" 'so Windows may warn you that it does not know it.</p>' "so Windows may warn you that it does not know it.</p>`r`n<p class=`"small sum`">SHA-256 of the file: $hash</p>"
 Put-Text "$web2\guide.html" '<!-- release: the way to send a report goes here -->' ''
@@ -47,7 +48,7 @@ Put-Text "$web2\licenses.html" '<p>The license is chosen before the first releas
 [IO.File]::WriteAllText("$web2\license.txt", $license, $utf); [IO.File]::WriteAllText("$web2\.nojekyll", '')
 
 # 4. the source goes on the website as one file, without the programs
-Put-Text "$src\panel-app\Updater.cs" "public static string Feed = `"${Site}offer.txt`", Key = `"$public`";" 'public static string Feed = "", Key = "";'; Get-ChildItem $src -Recurse -File -Include *.exe, *.json | Remove-Item; Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+Put-Text "$src\panel-app\Updater.cs" "public static string Feed = `"${Site}offer.txt`", Key = `"$public`";" 'public static string Feed = "", Key = "";'; Put-Text "$src\panel-app\Updater.cs" "public static string Tally = `"$tally`";" 'public static string Tally = "";'; Get-ChildItem $src -Recurse -File -Include *.exe, *.json | Remove-Item; Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::Open("$src\panel-app\fire.loop.zip", 'Create'); [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, "$src\panel-app\fire.loop", 'fire.loop', 'Optimal'); $z.Dispose(); Remove-Item "$src\panel-app\fire.loop"      # GitHub takes at most 25 MB for one file
 [IO.Compression.ZipFile]::CreateFromDirectory($src, "$web2\Fire-Panel-source.zip", 'Optimal', $false)
 
@@ -67,6 +68,8 @@ foreach ($f in Get-ChildItem $web2, $src -Recurse -File | Where-Object { $_.Exte
 # 6. one folder for GitHub: the source on top, the website in docs
 if ($found) { Rename-Item -LiteralPath $Out ((Split-Path $Out -Leaf) + '-DO-NOT-PUBLISH'); throw "Perhaps personal, so this is no release: $(($found | Select-Object -Unique) -join '; ')" }
 $repo = "$Out\repo"; Copy-Item $src $repo -Recurse; Copy-Item $web2 "$repo\docs" -Recurse; New-Item -ItemType Directory "$repo\.github\ISSUE_TEMPLATE" -Force | Out-Null; Move-Item "$repo\repo\*" "$repo\.github\ISSUE_TEMPLATE"; Remove-Item "$repo\repo"
+# 7. the three files for the release on GitHub, which counts how often each is loaded. Its tag has to be the newest one, because the programs ask for "latest".
+$rel = "$Out\release"; New-Item -ItemType Directory $rel | Out-Null; Copy-Item "$web2\Fire-Panel-Setup.exe" $rel; foreach ($x in 'update-check-first.txt', 'update-check.txt') { Copy-Item "$web2\offer.txt" "$rel\$x" }
 'nothing personal found'
 $all = Get-ChildItem $web2 -Recurse -File; $sum = $all | Measure-Object Length -Sum -Maximum
 "release $v ready: $($all.Count) files, $([math]::Round($sum.Sum / 1MB, 1)) MB, largest $([math]::Round($sum.Maximum / 1MB, 1)) MB, setup SHA-256 $hash"
