@@ -38,7 +38,7 @@ const known = {}, view = id => known[id] = known[id] || Promise.all([picture(id 
   const c = drawer(sheet.width, sheet.height, true); c.drawImage(sheet, 0, 0); const p = c.getImageData(0, 0, sheet.width, sheet.height).data, row = sheet.width / T;
   const tile = n => { const o = new Uint8Array(T * T * 4), x = n % row * T, y = Math.floor(n / row) * T; for (let k = 0; k < T; k++) o.set(p.subarray(((y + k) * sheet.width + x) * 4, ((y + k) * sheet.width + x + T) * 4), k * T * 4); return o; };
   const all = Array.from({ length: row * sheet.height / T }, (_, n) => tile(n)); return { plan, all, lut: table(looks[id].lut), gap: table(looks[id].gap), flames: looks[id].flames };
-});
+}).catch(e => { delete known[id]; throw e; });
 
 /* one screen with Fire Panel on it */
 class Panel {
@@ -46,7 +46,7 @@ class Panel {
     this.c = canvas.getContext('2d'); this.out = this.c.createImageData(W, H); this.o = new Uint32Array(this.out.data.buffer); this.now = new Uint8Array(W * H * 4); this.base = new Uint32Array(W * H); this.jobs = []; this.phase = 1000 * Math.random(); this.seen = false; this.v = null;
     new IntersectionObserver(e => this.seen = e[0].isIntersecting, { rootMargin: '80px' }).observe(canvas);
   }
-  async show(id) { this.want = id; const v = await view(id); if (this.want !== id) return; this.v = v; this.ground = v.lut[0]; this.between = v.gap[0]; this.jobs = []; this.n = 0; this.second = null; v.plan.first.forEach((t, place) => this.put(place, v.all[t])); }
+  async show(id) { this.want = id; const v = await view(id); if (this.want !== id) return false; this.v = v; this.ground = v.lut[0]; this.between = v.gap[0]; this.jobs = []; this.n = 0; this.second = null; v.plan.first.forEach((t, place) => this.put(place, v.all[t])); return true; }
   put(place, tile) {
     const x = place % COLS * T, y = Math.floor(place / COLS) * T; for (let k = 0; k < T; k++) { const at = (y + k) * W + x; this.now.set(tile.subarray(k * T * 4, (k + 1) * T * 4), at * 4);
       for (let i = at; i < at + T; i++) { const j = i * 4, p = this.now; this.base[i] = p[j + 3] === 255 ? 0xff000000 | p[j + 2] << 16 | p[j + 1] << 8 | p[j] : p[j + 1] > 127 ? this.between : this.ground; } }
@@ -56,7 +56,7 @@ class Panel {
   numbers(t) {
     const s = Math.floor((t + this.phase) / 1000); if (this.second === null) this.second = s;
     if (s !== this.second) { this.second = s; for (const j of this.jobs) this.put(j.place, j.to); const list = this.v.plan.then[this.n]; this.n = (this.n + 1) % this.v.plan.then.length; this.jobs = []; for (let k = 0; k < list.length; k += 2) this.jobs.push({ place: list[k], from: this.take(list[k]), to: this.v.all[list[k + 1]] }); }
-    if (!this.jobs.length) return; const f = t - this.last > 200 ? 1 : (t + this.phase - s * 1000 + 50) / 150; for (const j of this.jobs) { if (f >= 1) { this.put(j.place, j.to); continue; } this.put(j.place, this.mix(j.from, j.to, f)); } if (f >= 1) this.jobs = [];
+    if (!this.jobs.length) return; const f = t - this.last > 200 ? 1 : (t + this.phase - s * 1000) / 150; for (const j of this.jobs) { if (f >= 1) { this.put(j.place, j.to); continue; } this.put(j.place, this.mix(j.from, j.to, f)); } if (f >= 1) this.jobs = [];
   }
   /* a letter that comes or goes melts with the ground behind it; where there was and is no letter only the strength of the flames changes */
   mix(a, b, f) {
@@ -93,19 +93,19 @@ class Back {
     this.lut = glow(table(looks[id].fire)); const p = this.dot.createImageData(32, 52), o = new Uint32Array(p.data.buffer); for (let y = 0; y < 52; y++) for (let x = 0; x < 32; x++) { const u = (x - 15.5) / 8, v = (y - 13) / 8, k = Math.exp(-.9 * (u * u + v * v * (v < 0 ? 1 : .16))) * Math.min(1, (51 - y) / 8); o[y * 32 + x] = this.lut[245 * k | 0]; } this.dot.putImageData(p, 0, 0);
   }
   paint(t) {
-    const heat = wide.heat(t), o = this.o, lut = this.lut; for (let i = 0, j = 0; i < o.length; i++, j += 4) { o[i] = lut[heat[j]]; } this.c.putImageData(this.out, 0, 0);
+    if (wide) { const heat = wide.heat(t), o = this.o, lut = this.lut; for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] = lut[heat[j]]; this.c.putImageData(this.out, 0, 0); }
     const c = this.s, w = this.sky.width, h = this.sky.height; c.clearRect(0, 0, w, h); const scale = Math.max(1, Math.min(2.2, w / 900)); embers(t / 1000, w / scale, h / scale, Math.min(60, Math.round(w / scale * h / scale / 8000)), 21, (x, y, size, hot) => { if (hot < 40) return; c.globalAlpha = Math.min(1, hot / 235); const z = size * scale / 7.5; c.drawImage(this.dot.canvas, x * scale - 15.5 * z, y * scale - 13 * z, 32 * z, 52 * z); });
   }
 }
 
 let playing = !calm, back; const panels = new Map();
-const ready = Promise.all([fetch(dir + 'looks.json').then(r => r.json()), picture('heat.jpg'), picture('band.jpg')]).then(([l, h, b]) => {
-  looks = l; fire = new Film(h, W, S, 10, 80); wide = new Film(b, 960, 180, 8, 64); back = new Back(); let last = 0;
-  document.querySelectorAll('canvas[data-view]').forEach(c => { const p = new Panel(c); panels.set(c, p); p.show(c.dataset.view).catch(() => { }); });
-  const go = t => { if (playing) requestAnimationFrame(go); else setTimeout(() => requestAnimationFrame(go), 500); if (t - last < 46) return; last = t; back.light(); const at = playing ? t : 4300; back.paint(at); for (const p of panels.values()) if (p.seen) p.paint(at); }; requestAnimationFrame(go);
+const ready = Promise.all([fetch(dir + 'looks.json').then(r => r.json()), picture('heat.jpg')]).then(([l, h]) => {
+  looks = l; fire = new Film(h, W, S, 10, 80); back = new Back(); let last = -1; picture('band.jpg').then(b => wide = new Film(b, 960, 180, 8, 64), () => { });
+  document.querySelectorAll('canvas[data-view]').forEach(c => { const p = new Panel(c); panels.set(c, p); const first = () => { if (!p.v) p.show(p.want || c.dataset.view).catch(() => setTimeout(first, 4000)); }; first(); });
+  const go = t => { if (playing) requestAnimationFrame(go); else setTimeout(() => requestAnimationFrame(go), 500); const step = Math.floor(t / 50); if (step === last) return; last = step; back.light(); const at = playing ? t : 4300; back.paint(at); for (const p of panels.values()) if (p.seen) p.paint(at); }; requestAnimationFrame(go);
   /* Windows can be told not to move things. Then everything stands still until this button is pressed. */
   if (calm) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn play'; b.textContent = 'Play the fire'; b.onclick = () => { playing = !playing; b.textContent = playing ? 'Stop the fire' : 'Play the fire'; }; document.body.append(b); }
 });
 /* for the page with the looks: another page or color on one screen, and the fire behind the page in the same color */
-window.firePanel = { show: (canvas, id) => ready.then(() => { const v = panels.get(canvas).show(id); back.color(looks[id].flames ? id : 'main'); return v; }) };
+window.firePanel = { show: (canvas, id) => ready.then(() => panels.get(canvas).show(id)).then(shown => { if (shown) back.color(looks[id].flames ? id : 'main'); return shown; }) };
 })();
