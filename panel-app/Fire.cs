@@ -84,68 +84,38 @@ namespace PanelApp
 
         // The boxes reach down to the edge, so the flames are drawn larger to stand well above it. Done once after loading, with soft steps in between, so playing costs nothing extra.
         public static double Wider = 1.3, Taller = 1.75;
-        // Fractured charcoal, baked into the last 16 rows at load time only.
-        // Fields are fixed in space. Each patch follows a different loop of radiant heat.
+        // The glowing ground the flames grow out of, made in the lowest rows at load time only. Second version, 30 December 2026: the first one was dark charcoal,
+        // and the owner saw a black strip. Now nothing here is black by itself: where a bright band stood still it becomes the deep orange of the flame roots,
+        // bent into small uneven embers that slowly breathe, each patch in its own time. Measured by Codex in real footage: the ground has about three quarters of the light of the roots.
+        const int Low = 32;
         void CoalBed()
         {
-            Func<int,int,int,double> noise = (x,y,salt) => {
-                unchecked {
-                    uint n = (uint)(x * 73856093 ^ y * 19349663 ^ salt * 83492791);
-                    n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16;
-                    return (n & 65535) / 65535.0;
-                }
-            };
-            Func<double,double,int,double> field = (x,y,salt) => {
-                int i = (int)Math.Floor(x), j = (int)Math.Floor(y);
-                double u = x-i, v = y-j;
-                return (1-v)*((1-u)*noise(i,j,salt)+u*noise(i+1,j,salt))
-                    + v*((1-u)*noise(i,j+1,salt)+u*noise(i+1,j+1,salt));
-            };
-            Func<double,double> unit = v => Math.Max(0,Math.Min(1,v));
-            int count=32*W, start=W*H-count;
-            var floor=new byte[count];
-            Buffer.BlockCopy(data[0],start,floor,0,count);
-            for(int n=1;n<Frames;n++){
-                var frame=data[n];
-                for(int i=0;i<count;i++) if(frame[start+i]<floor[i]) floor[i]=frame[start+i];
+            Func<int, int, int, double> noise = (x, y, salt) => { unchecked { uint n = (uint)(x * 73856093 ^ y * 19349663 ^ salt * 83492791); n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return (n & 65535) / 65535.0; } };
+            Func<double, double, int, double> field = (x, y, salt) => { int i = (int)Math.Floor(x), j = (int)Math.Floor(y); double u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (1 - v) * ((1 - u) * noise(i, j, salt) + u * noise(i + 1, j, salt)) + v * ((1 - u) * noise(i, j + 1, salt) + u * noise(i + 1, j + 1, salt)); };
+            Func<double, double> soft = v => { v = Math.Max(0, Math.Min(1, v)); return v * v * (3 - 2 * v); };
+            var few = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 3) }; int count = Low * W, start = W * H - count; var mix = new int[count]; var bend = new int[count];
+            for (int k = 0; k < count; k++) { int x = k % W, y = Low - 1 - k / W; mix[k] = (int)(256 * soft((23 - y) / 14.0)); bend[k] = (int)Math.Round(BendA * (field(x / 9.0, y / 5.0, 31) - 0.5) + BendB * (field(x / 4.0, y / 3.0, 32) - 0.5)); }
+            Parallel.For(0, Frames, few, n =>
+            {
+                var o = data[n]; var was = new byte[count]; Buffer.BlockCopy(o, start, was, 0, count);
+                for (int k = 0; k < count; k++) { if (mix[k] == 0) continue; int row = k / W * W, c = k - row + bend[k], sum = 0; for (int d = -3; d <= 3; d++) sum += was[row + Math.Max(0, Math.Min(W - 1, c + d))] * (4 - Math.Abs(d)); o[start + k] = (byte)((was[k] * (256 - mix[k]) + (sum >> 4) * mix[k]) >> 8); }
+            });
+            var floor = new byte[count]; Buffer.BlockCopy(data[0], start, floor, 0, count); for (int n = 1; n < Frames; n++) { var o = data[n]; for (int k = 0; k < count; k++) if (o[start + k] < floor[k]) floor[k] = o[start + k]; }
+            // Smooth travelling waves, whole cycles per loop. Two speeds avoid a shared pulse.
+            var wave = new int[Frames * 2]; for (int i = 0; i < wave.Length; i++) wave[i] = (int)Math.Round(127 * Math.Sin(2 * Math.PI * i / Frames)); var loss = new int[count]; var depth = new int[count]; var p = new int[count]; var q = new int[count];
+            for (int k = 0; k < count; k++)
+            {
+                int x = k % W, y = Low - 1 - k / W; double px = x + 5 * (field(x / 6.0, y / 4.0, 11) - 0.5), py = y + 3 * (field(x / 5.0, y / 3.0, 13) - 0.5), low = soft((28 - y) / 17.0), rest = Math.Min((double)floor[k], Keep);
+                double patch = soft((0.46 * field(px / 13, py / 6, 9) + 0.34 * field(px / 5.5, py / 3.6, 5) + 0.20 * field(px / 2.7, py / 2.2, 7) - 0.28) / 0.40);
+                loss[k] = (int)Math.Round(low * ((floor[k] - rest) * Hard + rest * Dim * (1 - patch))); depth[k] = (int)Math.Round(low * (0.13 + 0.12 * patch) * rest);
+                double a = px / 44 - py / 66 + 0.52 * field(px / 27, py / 14, 22), b = -px / 73 - py / 38 + 0.40 * field(px / 15, py / 12, 23); p[k] = Math.Min(Frames - 1, (int)((a - Math.Floor(a)) * Frames)); q[k] = Math.Min(Frames - 1, (int)((b - Math.Floor(b)) * Frames));
             }
-            // Smooth travelling waves, integer cycles per loop. Two speeds avoid a shared pulse.
-            var wave=new int[Frames*2];
-            for(int i=0;i<wave.Length;i++) wave[i]=(int)Math.Round(127*Math.Sin(2*Math.PI*i/Frames));
-            var loss=new int[count]; var depth=new int[count]; var p=new int[count]; var q=new int[count];
-            for(int x=0;x<W;x++) for(int y=0;y<32;y++) {
-                double grain = noise(x,y,19);
-                double px = x + 3.2*(field(x/4.0,y/3.0,11)-0.5);
-                double py = y + 1.3*(field(x/3.0,y/2.0,13)-0.5);
-                double height = 1.8 + 5.4*field(x/22.0,0,8) + 4.4*field(px/6.0,0,4);
-                double air = unit(0.5+(py-height)/5.5);
-                air = air*air*(3-2*air);
-                double mass = field(px/13,py/6,9);
-                double rock = field(px/5.3,(py+px*0.22)/2.6,5);
-                double grit = field(px/2.1,py/1.6,7);
-                double split = unit((0.33*mass+0.42*rock+0.19*grit+0.06*grain-0.43)*4.4);
-                double hot = 0.22 + split*(0.45+0.24*grit) + 0.14*rock;
-                double shade = 0.69+0.31*unit((py+1)/5);
-                int k=(31-y)*W+x;
-                double ridge=unit((28-y)/12.0); ridge=ridge*ridge*(3-2*ridge);
-                double excess=Math.Max(0,floor[k]-105);      // only what would stand there as a bright spot. The roots of the flames keep their light.
-                double baseLoss=floor[k]*(1-hot*shade);
-                double calm=excess*(0.55+0.20*(1-mass))*ridge;
-                double variation=Math.Min(0.40*excess+0.07*floor[k],calm)*ridge;
-                loss[k]=(int)Math.Round((1-air)*baseLoss+air*calm);
-                depth[k]=(int)Math.Round((1-air)*0.12*floor[k]*split+air*variation);
-                double a=px/44.0-py/66.0+0.52*field(px/27,py/14,22);
-                double b=-px/73.0-py/38.0+0.40*field(px/15,py/12,23);
-                p[k]=(int)((a-Math.Floor(a))*Frames); q[k]=(int)((b-Math.Floor(b))*Frames);
-            }
-            Parallel.For(0,Frames,new ParallelOptions { MaxDegreeOfParallelism=Math.Max(2,Environment.ProcessorCount/3) },n=>{
-                var frame=data[n]; int u=n*3%Frames,v=n*5%Frames;
-                for(int k=0;k<count;k++){
-                    int variation=(depth[k]*(wave[u+p[k]]+wave[v+q[k]])+128)>>8;
-                    frame[start+k]=(byte)Math.Max(0,frame[start+k]-Math.Max(0,loss[k]-variation));
-                }
+            Parallel.For(0, Frames, few, n =>
+            {
+                var o = data[n]; int u = n * 3 % Frames, v = n * 5 % Frames; for (int k = 0; k < count; k++) if (loss[k] + depth[k] > 0) o[start + k] = (byte)Math.Max(0, Math.Min(255, o[start + k] - Math.Max(0, loss[k] - ((depth[k] * (wave[u + p[k]] + wave[v + q[k]]) + 128) >> 8))));
             });
         }
+        const double BendA = 10, BendB = 5, Keep = 116, Hard = 0.85, Dim = 0.34;
         void Grow()
         {
             if (Wider == 1 && Taller == 1) return; var xs = new int[W]; for (int x = 0; x < W; x++) xs[x] = (int)Math.Round((W / 2.0 + (x + 0.5 - W / 2.0) / Wider - 0.5) * 256);

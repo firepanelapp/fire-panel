@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.23.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.23.1.0")]
 
 namespace PanelApp
 {
