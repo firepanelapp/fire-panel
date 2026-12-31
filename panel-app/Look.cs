@@ -18,9 +18,9 @@ namespace PanelApp
         static readonly Dictionary<string, string> Built = new Dictionary<string, string>
         {
             { "turn", "0" }, { "brightness", "100" }, { "night", "0" }, { "night_brightness", "50" }, { "night_from", "22" }, { "night_to", "7" },
-            { "back", "000000" }, { "box", "100703" }, { "rim", "FF9100" }, { "title", "FFAC46" }, { "text", "FFFAF0" }, { "label", "FFC870" }, { "bar", "FFAC46" }, { "warm", "FFD040" }, { "hot", "FF5A1A" },
-            { "corner", "10" }, { "border", "18" }, { "plain", "0" }, { "picture", "" }, { "picture_light", "80" }, { "picture_boxes", "45" },
-            { "plain.back", "000000" }, { "plain.box", "15171B" }, { "plain.rim", "4A515C" }, { "plain.title", "DDE2EA" }, { "plain.text", "FFFFFF" }, { "plain.label", "B4BAC4" }, { "plain.bar", "C8CED8" }, { "plain.warm", "FFD040" }, { "plain.hot", "FF624E" }, { "plain.corner", "10" }, { "plain.border", "10" },
+            { "back", "000000" }, { "box", "000000" }, { "rim", "FF9100" }, { "title", "FFAC46" }, { "text", "FFFAF0" }, { "label", "FFC870" }, { "bar", "FFAC46" }, { "warm", "FFD040" }, { "hot", "FF5A1A" },
+            { "corner", "10" }, { "border", "18" }, { "borders", "1" }, { "plain", "0" }, { "picture", "" }, { "picture_light", "80" }, { "picture_boxes", "45" },
+            { "plain.back", "000000" }, { "plain.box", "15171B" }, { "plain.rim", "4A515C" }, { "plain.title", "DDE2EA" }, { "plain.text", "FFFFFF" }, { "plain.label", "B4BAC4" }, { "plain.bar", "C8CED8" }, { "plain.warm", "FFD040" }, { "plain.hot", "FF624E" }, { "plain.corner", "10" }, { "plain.border", "10" }, { "plain.borders", "1" },
             { "flames", "1" }, { "flame_file", "" }, { "flame_color", "" }, { "flame_light", "100" }, { "flame_inside", "100" }, { "flame_speed", "100" }, { "flame_speed_games", "100" }, { "flame_load", "80" }, { "flame_load_games", "45" },
             { "fahrenheit", "0" }, { "weather_celsius", "0" }, { "clock24", "0" }, { "names", "1" }, { "card", "" }, { "gpupage", "" }, { "drive", "" }, { "drive1", "" }, { "drive2", "" }, { "drive3", "" },
             { "name.cpu", "CPU" }, { "name.gpu", "GPU" }, { "name.ram", "RAM" }, { "name.net", "Network" }, { "name.disk", "" },
@@ -34,7 +34,7 @@ namespace PanelApp
             { "flame_light", new[] { 30, 100 } }, { "flame_inside", new[] { 0, 100 } }, { "flame_speed", new[] { 50, 200 } }, { "flame_speed_games", new[] { 50, 200 } }, { "flame_load", new[] { 0, 85 } }, { "flame_load_games", new[] { 0, 85 } },
         };
         public static bool HasSlot(string k) { return Built.ContainsKey(k); }
-        static readonly HashSet<string> Switches = new HashSet<string> { "night", "plain", "flames", "fahrenheit", "weather_celsius", "clock24", "names" }, Colours = new HashSet<string> { "back", "box", "rim", "title", "text", "label", "bar", "warm", "hot", "flame_color" };
+        static readonly HashSet<string> Switches = new HashSet<string> { "borders", "night", "plain", "flames", "fahrenheit", "weather_celsius", "clock24", "names" }, Colours = new HashSet<string> { "back", "box", "rim", "title", "text", "label", "bar", "warm", "hot", "flame_color" };
 
         readonly Dictionary<string, string> basis = new Dictionary<string, string>(), mine = new Dictionary<string, string>();
 
@@ -185,6 +185,13 @@ namespace PanelApp
         public void Put(int page, string id, Rectangle r) { this[Key("box", Upright, page, id)] = Write(Inside(r, W, H)); }
         public bool Shown(int page, string id) { return this[Key("hide", Upright, page, id)] != "1"; }
         public void Show(int page, string id, bool on) { this[Key("hide", Upright, page, id)] = on ? "0" : "1"; }
+        // With a border of 0 there are no boxes at all: only the letters are left, and the whole background is seen behind them. (Asked for by the owner on 30 December 2026.)
+        // With the borders switched off only the lines go. When the boxes then look exactly like what is around them, nothing of them is left either.
+        public bool NoBoxes { get { return Num("border") == 0 || !Is("borders") && Col("box") == Col("back") && (Plain ? this["picture"] == "" : !Is("flames") || Num("flame_inside") == 100); } }
+        // How thick the line around a box is, in tenths of a point.
+        public int Line { get { return Is("borders") ? Num("border") : 0; } }
+        // The color the letters stand on.
+        public Color Behind { get { return Col(NoBoxes ? "back" : "box"); } }
         public Rectangle[] BoxesShown(int page) { return Boxes(page).Where(id => Shown(page, id)).Select(id => Box(page, id)).ToArray(); }
         public void UsualPage(int page) { foreach (var id in Boxes(page)) { mine.Remove(Key("box", Upright, page, id)); mine.Remove(Key("hide", Upright, page, id)); } }
 
@@ -196,7 +203,7 @@ namespace PanelApp
             var steps = new[] { new[] { 0, 0.0 }, new[] { 0.13, 0 }, new[] { 0.5, 0 }, new[] { 0.79, 0.02 }, new[] { 0.95, 0.12 }, new[] { 1, 0.42 }, new[] { 1, 0.72 } }; var p = new double[steps.Length][];
             for (int i = 0; i < p.Length; i++) { double k = steps[i][0], w = steps[i][1]; p[i] = new[] { r * k + (255 - r * k) * w, g * k + (255 - g * k) * w, b * k + (255 - b * k) * w }; } return p;
         }
-        public void PaintFlames(int light) { var c = Face.Dimmed(Col("back"), light); var b = Face.Dimmed(Col("box"), light); FireLoop.Paint(Palette(), Num("flame_light") / 100.0 * light / 100.0, c.R, c.G, c.B, b.R, b.G, b.B); }
+        public void PaintFlames(int light) { var c = Face.Dimmed(Col("back"), light); var b = Face.Dimmed(Behind, light); FireLoop.Paint(Palette(), Num("flame_light") / 100.0 * light / 100.0, c.R, c.G, c.B, b.R, b.G, b.B); }
 
         // ---- ready-made colours
         public static readonly string[] Themes = { "Ember", "Ice", "Forest", "Violet", "Rose", "Silver" };
@@ -211,7 +218,7 @@ namespace PanelApp
 
         static double Light(Color c) { Func<int, double> f = v => { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.R) + 0.7152 * f(c.G) + 0.0722 * f(c.B); }
         public static double Contrast(Color a, Color b) { double x = Light(a), y = Light(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
-        public double LowestContrast() { double low = 99; foreach (var k in new[] { "text", "label", "title" }) low = Math.Min(low, Contrast(Col(k), Col("box"))); return low; }
+        public double LowestContrast() { double low = 99; foreach (var k in new[] { "text", "label", "title" }) low = Math.Min(low, Contrast(Col(k), Behind)); return low; }
     }
 
     // The USB screen can be turned off in the settings, for whoever only wants Fire Panel on a monitor. It then shows plain black. The connection stays as it is, nothing is sent to the backlight.

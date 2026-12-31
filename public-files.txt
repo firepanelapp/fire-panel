@@ -3,6 +3,7 @@ site/404.html
 site/favicon.ico
 site/guide.html
 site/img/band.jpg
+site/img/base.png
 site/img/drives.png
 site/img/fire.jpg
 site/img/flames.jpg

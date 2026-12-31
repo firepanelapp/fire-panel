@@ -18,7 +18,8 @@ namespace PanelApp
         static readonly Color CardMark = Color.FromArgb(16, 7, 3), RimMark = Color.FromArgb(104, 59, 0), RimLowMark = Color.FromArgb(255, 145, 0), TrackMark = Color.FromArgb(84, 48, 8);
         static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
         readonly Color Cream, Soft, Orange, Fill, Track, Card, Rim, RimLow, Amber, Hot, Ground;
-        readonly Look look; readonly int turn, cw, ch;
+        readonly Look look; readonly int turn, cw, ch; readonly bool none, halo;      // none: there are no boxes. Halo: letters straight on a picture get a soft edge, so they can be read on every one.
+        bool See { get { return look.Is("flames") && (none || look.Num("flame_inside") > 0); } }
 
         readonly Bitmap canvas; readonly Bitmap[] back = new Bitmap[Pages]; readonly bool[][] gap = new bool[Pages][], glass = new bool[Pages][], fire = new bool[Pages][], low = new bool[Pages][]; readonly int[][] lowAt = new int[Pages][], plain = new int[Pages][]; readonly byte[][] near = new byte[Pages][]; readonly ushort[][] weak = new ushort[Pages][]; byte[] freed; int freedPage = -1;
         readonly int[] from = new int[W * H];                     // for each panel pixel the fire pixel behind it, or -1
@@ -45,7 +46,7 @@ namespace PanelApp
         {
             light = Math.Max(5, Math.Min(100, percent));
             look = l.Copy(); turn = look.Turn; cw = look.W; ch = look.H; if (!any.IsEmpty) { pw = any.Width; ph = any.Height; var u = Units(pw, ph); sx = u.Width / (float)cw; sy = u.Height / (float)ch; cw = u.Width; ch = u.Height; big = Math.Min(pw / (float)cw, ph / (float)ch); }
-            Cream = look.Col("text"); Soft = look.Col("label"); Orange = look.Col("title"); Fill = look.Col("bar"); Card = look.Col("box"); RimLow = look.Col("rim"); Amber = look.Col("warm"); Hot = look.Col("hot"); Ground = look.Col("back");
+            Cream = look.Col("text"); Soft = look.Col("label"); Orange = look.Col("title"); Fill = look.Col("bar"); Card = look.Behind; none = look.NoBoxes; halo = none && look.Plain && look["picture"] != ""; RimLow = look.Col("rim"); Amber = look.Col("warm"); Hot = look.Col("hot"); Ground = look.Col("back");
             Rim = RimLow == RimLowMark ? RimMark : Dark(RimLow, 0.36); Track = Fill == Color.FromArgb(255, 172, 70) ? TrackMark : Dark(Fill, 0.3);
             var fam = Bold(20).FontFamily; int style = fam.IsStyleAvailable(FontStyle.Regular) ? (int)FontStyle.Regular : fam.IsStyleAvailable(FontStyle.Bold) ? (int)FontStyle.Bold : (int)FontStyle.Italic;
             using (var p = new GraphicsPath()) { p.AddString("H", fam, style, 100, new PointF(0, 0), StringFormat.GenericTypographic); var r = p.GetBounds(); capTop = r.Top / 100; capBottom = r.Bottom / 100; }
@@ -62,12 +63,12 @@ namespace PanelApp
         void Ready(int n)
         {
             if (back[n] != null) return; var boxes = look.BoxesShown(n);
-            var bmp = new Bitmap(cw, ch, PixelFormat.Format32bppRgb); bool still = Cards(bmp, boxes, Ground, Card, Rim, RimLow, true); if (still) Fine(bmp); var mask = new bool[W * H]; var rim = new bool[W * H]; var inside = new bool[W * H]; var line = new int[cw]; int top = ch - StripH; bool see = look.Is("flames") && look.Num("flame_inside") > 0;
+            var bmp = new Bitmap(cw, ch, PixelFormat.Format32bppRgb); bool still = Cards(bmp, boxes, Ground, Card, Rim, RimLow, true); if (still) Fine(bmp); var mask = new bool[W * H]; var rim = new bool[W * H]; var inside = new bool[W * H]; var line = new int[cw]; int top = ch - StripH; bool see = See, lines = look.Line > 0;
             // Anything still pure black in this second drawing is outside every card, and what has exactly the color of a card is inside, whatever the real colors are.
             using (var mark = new Bitmap(cw, ch, PixelFormat.Format32bppRgb))
             {
                 Cards(mark, boxes, Color.Black, CardMark, RimMark, RimLowMark); var d = mark.LockBits(new Rectangle(0, 0, cw, ch), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb); int card = CardMark.ToArgb() & 0xFFFFFF;
-                try { for (int y = 0; y < ch; y++) { Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), line, 0, cw); for (int x = 0; x < cw; x++) { int c = line[x] & 0xFFFFFF, i = At(x, y, turn); mask[i] = c == 0 && !still; rim[i] = c != 0 && c != card && !still; inside[i] = see && c == card && y >= top; } } } finally { mark.UnlockBits(d); }
+                try { for (int y = 0; y < ch; y++) { Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), line, 0, cw); for (int x = 0; x < cw; x++) { int c = line[x] & 0xFFFFFF, i = At(x, y, turn); if (none) { inside[i] = see && y >= top; continue; } mask[i] = c == 0 && !still; rim[i] = lines && c != 0 && c != card && !still; inside[i] = see && (c == card || !lines && c != 0) && y >= top; } } } finally { mark.UnlockBits(d); }
             }
             back[n] = bmp; rims[n] = rim; gap[n] = mask; glass[n] = inside; plain[n] = Pixels(bmp); near[n] = new byte[cw * ch]; Share(n, null);
         }
@@ -99,7 +100,7 @@ namespace PanelApp
         // Shares the picture between text and flames. Old: where text was a moment ago. It stays free of flames until the old number has faded.
         void Share(int n, byte[] old)
         {
-            var area = (bool[])gap[n].Clone(); var edge = Edge(n); var strip = new bool[W * H]; var at = new List<int>(); var w = new ushort[W * H]; int top = ch - StripH, most = look.Num("flame_inside") * 256 / 100;
+            var area = (bool[])gap[n].Clone(); var edge = Edge(n); var strip = new bool[W * H]; var at = new List<int>(); var w = new ushort[W * H]; int top = ch - StripH, most = none ? 256 : look.Num("flame_inside") * 256 / 100;
             for (int i = 0; i < w.Length; i++) w[i] = 256;
             for (int y = top; y < ch; y++) for (int x = 0; x < cw; x++)
                 {
@@ -142,11 +143,11 @@ namespace PanelApp
         // True when there is a picture behind the boxes.
         bool Cards(Bitmap bmp, Rectangle[] boxes, Color ground, Color card, Color rim, Color rimLow, bool real = false)
         {
-            float wide = look.Num("border") / 10f; int round = look.Num("corner"); var still = real ? Behind(bmp.Width, bmp.Height, card) : null;
+            float wide = look.Line / 10f; int round = look.Num("corner"); var still = real ? Behind(bmp.Width, bmp.Height, card) : null;
             using (var b = Graphics.FromImage(bmp))
             {
                 b.Clear(ground); if (still != null) b.DrawImage(still[0], new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel); b.SmoothingMode = SmoothingMode.AntiAlias; if (pw > 0) b.ScaleTransform(big, big);
-                foreach (var r in boxes) using (var p = Round(new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), Math.Min(round, Math.Min(r.Width, r.Height) / 2 - 1))) using (var s = still == null ? (Brush)new SolidBrush(card) : Through(still[1])) using (var lit = new LinearGradientBrush(new Rectangle(0, -1, cw, ch + 2), rim, rimLow, 90f)) using (var pen = new Pen(lit, wide)) { b.FillPath(s, p); if (wide > 0) b.DrawPath(pen, p); }
+                if (!none) foreach (var r in boxes) using (var p = Round(new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), Math.Min(round, Math.Min(r.Width, r.Height) / 2 - 1))) using (var s = still == null ? (Brush)new SolidBrush(card) : Through(still[1])) using (var lit = new LinearGradientBrush(new Rectangle(0, -1, cw, ch + 2), rim, rimLow, 90f)) using (var pen = new Pen(lit, wide)) { b.FillPath(s, p); if (wide > 0) b.DrawPath(pen, p); }
             }
             if (still != null) { still[0].Dispose(); still[1].Dispose(); } return still != null;
         }
@@ -178,10 +179,17 @@ namespace PanelApp
         public List<RectangleF> Placed;
         void T(string s, Font f, Color c, float x, float mid, StringFormat sf)
         {
-            if (s.Length == 0) return; float y = mid - (capTop + capBottom) / 2 * f.Size; if (pw == 0) y = (float)Math.Round(y);
+            if (s.Length == 0) return; float y = mid - (capTop + capBottom) / 2 * f.Size; if (pw == 0) y = (float)Math.Round(y); if (edging) { Soften(s, f, c, x, y, sf); return; }
             using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, y, sf); Marked(s, f, c, x, y, sf);
             if (Placed == null) return;
             float w = WidthOf(s, f), l = sf.Alignment == StringAlignment.Near ? x : sf.Alignment == StringAlignment.Far ? x - w : x - w / 2; Placed.Add(RectangleF.FromLTRB(offX + scale * l, offY + scale * (y + capTop * f.Size), offX + scale * (l + w), offY + scale * (y + capBottom * f.Size)));
+        }
+        // Without boxes the letters stand straight on the picture. First the soft edge of all of them is drawn, then the letters, so no edge ever lies on a letter.
+        bool edging;
+        void Edge(Reading r, int page) { if (!halo) return; marks = null; var a = Placed; var b = UnitsAt; Placed = null; UnitsAt = null; edging = true; try { Page(r, page); } finally { edging = false; Placed = a; UnitsAt = b; } }
+        void Soften(string s, Font f, Color c, float x, float y, StringFormat sf)
+        {
+            int dark = Light(c) > 0.18 ? 0 : 255; for (int ring = 0; ring < 2; ring++) using (var b = new SolidBrush(Color.FromArgb(ring == 0 ? 44 : 104, dark, dark, dark))) for (int k = 0; k < 8; k++) { double a = Math.PI * k / 4, far = ring == 0 ? 2.8 : 1.5; g.DrawString(s, f, b, x + (float)(Math.Cos(a) * far), y + (float)(Math.Sin(a) * far), sf); }
         }
         readonly Dictionary<int, Font> sizes = new Dictionary<int, Font>(), thin = new Dictionary<int, Font>();
         Font Bold(int p) { Font f; if (!sizes.TryGetValue(p, out f)) sizes[p] = f = F(BoldName, p); return f; }
@@ -492,9 +500,9 @@ namespace PanelApp
         public void Draw(Reading r, int page, ushort[] o)
         {
             Ready(page); g.CompositingMode = CompositingMode.SourceCopy; g.DrawImageUnscaled(back[page], 0, 0); g.CompositingMode = CompositingMode.SourceOver;
-            marks = page == 0 ? new List<RectangleF>() : null; Page(r, page);
+            Edge(r, page); marks = page == 0 ? new List<RectangleF>() : null; Page(r, page);
             g.Flush();
-            var now = Pixels(canvas); if (look.Is("flames") && look.Num("flame_inside") > 0) { var old = near[page]; near[page] = Near(page, now);
+            var now = Pixels(canvas); if (See) { var old = near[page]; near[page] = Near(page, now);
                 // During slow transmission the usual 350ms grace can expire before the next stats update.
                 // Keep the union of old glyph footprints on the stats layer until animation resumes.
                 if (HoldText && freed != null && freedPage == page)

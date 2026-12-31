@@ -19,18 +19,18 @@ namespace PanelApp
         static ushort[] Colour = Table(Real, 1, 0, 0, 0);
         // The colour behind the flames, and other flame colours, picked in the remote. Without a palette it is the real one above. (Claude, for the owner's wish of 28 December.)
         public static ushort Ground, GlassGround;
-        public static void Paint(double[][] palette, double light, int r, int g, int b) { Paint(palette, light, r, g, b, 16, 7, 3); }
+        public static void Paint(double[][] palette, double light, int r, int g, int b) { Paint(palette, light, r, g, b, 0, 0, 0); }
         // The last three: the color of the boxes, because some flames are seen through them.
         public static void Paint(double[][] palette, double light, int r, int g, int b, int br, int bg, int bb)
         {
             Colour = Table(palette ?? Real, light, r, g, b); Ground = Colour[0]; LevelOf = Levels(Colour); Glass = Table(palette ?? Real, light, br, bg, bb); GlassGround = Glass[0]; GlassLevelOf = Levels(Glass);
         }
-        static ushort[] Glass = Table(Real, 1, 16, 7, 3);
+        static ushort[] Glass = Table(Real, 1, 0, 0, 0);
         // The color for this much heat (0 to 255). Weak: how much of it is left, 256 is all.
         public static ushort Shade(int heat, int x, int y, int weak, bool glass) { return (glass ? Glass : Colour)[(heat * weak >> 8 << 4) | ((y & 3) << 2) | (x & 3)]; }
         static ushort[] Table(double[][] Real, double light, int br, int bg, int bb)
         {
-            ushort ground = (ushort)((br * 31 + 127) / 255 << 11 | (bg * 63 + 127) / 255 << 5 | (bb * 31 + 127) / 255);
+            ushort ground = Face.Rgb565(br << 16 | bg << 8 | bb);      // cut off like everywhere else: rounded, a dark box was black above the flames and brown behind them (seen by the owner on 30 December 2026)
             // 16 slightly different versions of each colour hide the steps of the panel's 65,536 colours.
             int[] bayer = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 }; var t = new ushort[256 * 16]; for (int i = 0; i < t.Length; i++) t[i] = ground;
             for (int v = 14; v < 256; v++)
@@ -84,6 +84,68 @@ namespace PanelApp
 
         // The boxes reach down to the edge, so the flames are drawn larger to stand well above it. Done once after loading, with soft steps in between, so playing costs nothing extra.
         public static double Wider = 1.3, Taller = 1.75;
+        // Fractured charcoal, baked into the last 16 rows at load time only.
+        // Fields are fixed in space. Each patch follows a different loop of radiant heat.
+        void CoalBed()
+        {
+            Func<int,int,int,double> noise = (x,y,salt) => {
+                unchecked {
+                    uint n = (uint)(x * 73856093 ^ y * 19349663 ^ salt * 83492791);
+                    n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16;
+                    return (n & 65535) / 65535.0;
+                }
+            };
+            Func<double,double,int,double> field = (x,y,salt) => {
+                int i = (int)Math.Floor(x), j = (int)Math.Floor(y);
+                double u = x-i, v = y-j;
+                return (1-v)*((1-u)*noise(i,j,salt)+u*noise(i+1,j,salt))
+                    + v*((1-u)*noise(i,j+1,salt)+u*noise(i+1,j+1,salt));
+            };
+            Func<double,double> unit = v => Math.Max(0,Math.Min(1,v));
+            int count=32*W, start=W*H-count;
+            var floor=new byte[count];
+            Buffer.BlockCopy(data[0],start,floor,0,count);
+            for(int n=1;n<Frames;n++){
+                var frame=data[n];
+                for(int i=0;i<count;i++) if(frame[start+i]<floor[i]) floor[i]=frame[start+i];
+            }
+            // Smooth travelling waves, integer cycles per loop. Two speeds avoid a shared pulse.
+            var wave=new int[Frames*2];
+            for(int i=0;i<wave.Length;i++) wave[i]=(int)Math.Round(127*Math.Sin(2*Math.PI*i/Frames));
+            var loss=new int[count]; var depth=new int[count]; var p=new int[count]; var q=new int[count];
+            for(int x=0;x<W;x++) for(int y=0;y<32;y++) {
+                double grain = noise(x,y,19);
+                double px = x + 3.2*(field(x/4.0,y/3.0,11)-0.5);
+                double py = y + 1.3*(field(x/3.0,y/2.0,13)-0.5);
+                double height = 1.8 + 5.4*field(x/22.0,0,8) + 4.4*field(px/6.0,0,4);
+                double air = unit(0.5+(py-height)/5.5);
+                air = air*air*(3-2*air);
+                double mass = field(px/13,py/6,9);
+                double rock = field(px/5.3,(py+px*0.22)/2.6,5);
+                double grit = field(px/2.1,py/1.6,7);
+                double split = unit((0.33*mass+0.42*rock+0.19*grit+0.06*grain-0.43)*4.4);
+                double hot = 0.22 + split*(0.45+0.24*grit) + 0.14*rock;
+                double shade = 0.69+0.31*unit((py+1)/5);
+                int k=(31-y)*W+x;
+                double ridge=unit((28-y)/12.0); ridge=ridge*ridge*(3-2*ridge);
+                double excess=Math.Max(0,floor[k]-105);      // only what would stand there as a bright spot. The roots of the flames keep their light.
+                double baseLoss=floor[k]*(1-hot*shade);
+                double calm=excess*(0.55+0.20*(1-mass))*ridge;
+                double variation=Math.Min(0.40*excess+0.07*floor[k],calm)*ridge;
+                loss[k]=(int)Math.Round((1-air)*baseLoss+air*calm);
+                depth[k]=(int)Math.Round((1-air)*0.12*floor[k]*split+air*variation);
+                double a=px/44.0-py/66.0+0.52*field(px/27,py/14,22);
+                double b=-px/73.0-py/38.0+0.40*field(px/15,py/12,23);
+                p[k]=(int)((a-Math.Floor(a))*Frames); q[k]=(int)((b-Math.Floor(b))*Frames);
+            }
+            Parallel.For(0,Frames,new ParallelOptions { MaxDegreeOfParallelism=Math.Max(2,Environment.ProcessorCount/3) },n=>{
+                var frame=data[n]; int u=n*3%Frames,v=n*5%Frames;
+                for(int k=0;k<count;k++){
+                    int variation=(depth[k]*(wave[u+p[k]]+wave[v+q[k]])+128)>>8;
+                    frame[start+k]=(byte)Math.Max(0,frame[start+k]-Math.Max(0,loss[k]-variation));
+                }
+            });
+        }
         void Grow()
         {
             if (Wider == 1 && Taller == 1) return; var xs = new int[W]; for (int x = 0; x < W; x++) xs[x] = (int)Math.Round((W / 2.0 + (x + 0.5 - W / 2.0) / Wider - 0.5) * 256);
@@ -93,6 +155,7 @@ namespace PanelApp
                 for (int y = 0; y < H; y++) { int p = Math.Max(0, (int)Math.Round((H - (H - y - 0.5) / Taller - 0.5) * 256)), j = Math.Min(H - 1, p >> 8), j2 = Math.Min(H - 1, j + 1), v = p & 255; for (int x = 0; x < W; x++) { int q = xs[x], i = q >> 8, u = q & 255; o[y * W + x] = (byte)(((a[j * W + i] * (256 - u) + a[j * W + i + 1] * u) * (256 - v) + (a[j2 * W + i] * (256 - u) + a[j2 * W + i + 1] * u) * v + 32768) >> 16); } }
                 data[n] = o;
             });
+            CoalBed();
         }
 
         public int One(double seconds, int x, int y)

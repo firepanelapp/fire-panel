@@ -85,17 +85,23 @@ namespace PanelApp
     {
         [StructLayout(LayoutKind.Sequential)] struct Head { public int Size, W, H; public short Planes, Bits; public int Comp, Bytes, X, Y, Used, Important; }
         [DllImport("gdi32.dll")] static extern int SetDIBitsToDevice(IntPtr dc, int x, int y, int w, int h, int sx, int sy, int start, int lines, int[] bits, ref Head head, int use);
-        Face face; BigFire fire; public int[] Now, Out; public int W, H; int page = -1; public bool Moves;
+        Face face; BigFire fire; BigEmbers embers; public int[] Now, Out; public int W, H; int page = -1; public bool Moves;
         public void Dispose() { if (face != null) face.Dispose(); face = null; }
-        public void Size(Look look, int w, int h, DateTime t) { Dispose(); W = H = 0; Moves = false; fire = null; page = -1; /* no size until all of it is there: memory can run out in between */ Now = new int[w * h]; Out = new int[w * h]; int light = look.BrightnessAt(t); face = new Face(look, light, w, h); if (look.Is("flames")) fire = new BigFire(w, h, look, light); Moves = fire != null; W = w; H = h; }
+        public void Size(Look look, int w, int h, DateTime t) { Dispose(); W = H = 0; Moves = false; fire = null; embers = null; page = -1; /* no size until all of it is there: memory can run out in between */ Now = new int[w * h]; Out = new int[w * h]; int light = look.BrightnessAt(t); face = new Face(look, light, w, h); if (look.Is("flames")) { fire = new BigFire(w, h, look, light); embers = new BigEmbers(w, h, fire.Top, fire.Table); } Moves = fire != null; W = w; H = h; }
         public void Fill(Reading r, int p, FireLoop f, double seconds)
         {
-            page = p; face.Sheet(r, p, Now); if (fire != null) fire.Prepare(Now, face.Bare(p), face.GroundRgb); int k = face.Percent; if (k < 100) for (int i = 0; i < Now.Length; i++) { int c = Now[i]; Now[i] = (c >> 16 & 255) * k / 100 << 16 | (c >> 8 & 255) * k / 100 << 8 | (c & 255) * k / 100; }
+            page = p; face.Sheet(r, p, Now); if (fire != null) { fire.Prepare(Now, face.Bare(p), face.Open(p)); embers.Prepare(Now, face.Bare(p), face.CardRgb, face.GroundRgb); } int k = face.Percent; if (k < 100) for (int i = 0; i < Now.Length; i++) { int c = Now[i]; Now[i] = (c >> 16 & 255) * k / 100 << 16 | (c >> 8 & 255) * k / 100 << 8 | (c & 255) * k / 100; }
             Buffer.BlockCopy(Now, 0, Out, 0, Now.Length * 4); if (f != null) Burn(f, seconds);
         }
-        public void Burn(FireLoop f, double seconds) { if (fire != null && page >= 0) fire.Burn(f, seconds, Now, Out); }
+        public void Burn(FireLoop f, double seconds) { if (fire != null && page >= 0) { fire.Burn(f, seconds, Now, Out); embers.Burn(seconds, Now, Out); } }
+        public BigEmbers Embers { get { return embers; } }
         public int Top { get { return fire == null ? 0 : fire.Top; } }
-        public bool Put(IntPtr dc, int from) { var h = new Head { Size = 40, W = W, H = -(H - from), Planes = 1, Bits = 32 }; var pin = GCHandle.Alloc(Out, GCHandleType.Pinned); try { return Put2(dc, 0, from, W, H - from, 0, 0, 0, H - from, IntPtr.Add(pin.AddrOfPinnedObject(), from * W * 4), ref h, 0) != 0; } finally { pin.Free(); } }
+        public bool Put(IntPtr dc, int from) { var h = new Head { Size = 40, W = W, H = -(H - from), Planes = 1, Bits = 32 }; var pin = GCHandle.Alloc(Out, GCHandleType.Pinned); try
+            {
+                bool ok = Put2(dc, 0, from, W, H - from, 0, 0, 0, H - from, IntPtr.Add(pin.AddrOfPinnedObject(), from * W * 4), ref h, 0) != 0; if (from == 0 || embers == null) return ok;
+                foreach (var r in embers.Touched) { h.H = -r.Height; ok &= Put2(dc, r.X, r.Y, r.Width, r.Height, r.X, 0, 0, r.Height, IntPtr.Add(pin.AddrOfPinnedObject(), r.Y * W * 4), ref h, 0) != 0; } return ok;
+            }
+            finally { pin.Free(); } }
         [DllImport("gdi32.dll", EntryPoint = "SetDIBitsToDevice")] static extern int Put2(IntPtr dc, int x, int y, int w, int h, int sx, int sy, int start, int lines, IntPtr bits, ref Head head, int use);
         public Bitmap Picture() { var b = new Bitmap(W, H, System.Drawing.Imaging.PixelFormat.Format32bppRgb); var d = b.LockBits(new Rectangle(0, 0, W, H), System.Drawing.Imaging.ImageLockMode.WriteOnly, b.PixelFormat); for (int y = 0; y < H; y++) Marshal.Copy(Out, y * W, IntPtr.Add(d.Scan0, y * d.Stride), W); b.UnlockBits(d); return b; }
     }

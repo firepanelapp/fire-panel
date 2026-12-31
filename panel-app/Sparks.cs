@@ -34,6 +34,10 @@ namespace PanelApp
                 }
             }
         }
+        // The picture with its embers, as it is seen on the screen: for the remote.
+        public static void With(Spark[] sparks, ushort[] picture, ushort[] into) { Array.Copy(picture, into, into.Length); foreach (var s in sparks) for (int n = 0; n < s.Next.Count; n++) into[s.Next[n]] = s.NextColor[n]; }
+        // A still picture gets the embers of one moment.
+        public void Glowing(double seconds, int page, ushort[] o) { if (!look.Is("flames")) return; var dots = new Dot[60]; var s = new Spark[35]; for (int i = 0; i < s.Length; i++) s[i] = new Spark(); Sparks(dots, new Embers(cw, 800 - cw, s.Length, 7).Fill(seconds, dots), page, o, s); With(s, (ushort[])o.Clone(), o); }
         public int Spot(int x, int y) { return x < 0 || y < 0 || x >= cw || y >= ch ? -1 : At(x, y, turn); }
         // How far away the nearest letter is, at most fourteen points.
         float Room(float x, float y, ushort[] o, ushort[] ground, bool[] area)

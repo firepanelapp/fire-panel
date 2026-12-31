@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel Remote")]
-[assembly: System.Reflection.AssemblyVersion("0.22.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.23.0.0")]
 
 namespace PanelApp
 {
@@ -25,7 +25,7 @@ namespace PanelApp
         static readonly Color Back = Skin.Back, Text1 = Skin.Text1, Text2 = Skin.Text2, Amber = Skin.Amber, Dim = Skin.Dim;
         static readonly string Home = AppDomain.CurrentDomain.BaseDirectory; readonly string pageFile, lookFile, lookHome;
         bool usbOff; readonly RemoteLink link; readonly string adapter; readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 50 };
-        readonly ushort[] picture = new ushort[Proto.W * Proto.H], flames = new ushort[Proto.W * Proto.H]; readonly Arrow left, right; readonly float s;
+        readonly ushort[] picture = new ushort[Proto.W * Proto.H], flames = new ushort[Proto.W * Proto.H], lively = new ushort[Proto.W * Proto.H]; Embers ember; int emberW; readonly Dot[] dots = new Dot[60]; readonly Spark[] sparks; readonly Arrow left, right; readonly float s;
         Bitmap shot; int page, onScreen; Push send; long frontAt = -100000, wallAt = -100000; bool live, wallOn, ownPages;      // the page looked at here, and the one the screen has or was asked for
         long pickedAt = -10000; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         Face face; SensorFeed feed; volatile FireLoop fire; volatile string fireName; long nextDraw, fedAt;
@@ -66,7 +66,7 @@ namespace PanelApp
         }
         public RemoteForm(string linkName, string looks)
         {
-            var set = Settings(); string v; adapter = set.TryGetValue("network", out v) ? v : "";
+            var set = Settings(); string v; adapter = set.TryGetValue("network", out v) ? v : ""; int many; sparks = new Spark[set.TryGetValue("embers", out v) && int.TryParse(v, out many) ? Math.Max(0, Math.Min(60, many)) : 35]; for (int i = 0; i < sparks.Length; i++) sparks[i] = new Spark();
             lookHome = Pictures.Home = looks; Looking(); Sensors.PlaceFile = Path.Combine(looks, Places.FileName); pageFile = Path.Combine(looks, "page.txt"); lookFile = Path.Combine(looks, Look.FileName); normal = new Look(set); try { saved = Look.Load(looks, normal); } catch (Exception) { saved = normal.Fresh(); } if (saved["flame_file"] != "") { Best(saved); try { saved.Save(lookFile); } catch (Exception) { } } draft = saved.Copy();
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
             link = new RemoteLink(linkName); page = onScreen = RemoteLink.Load(pageFile);
@@ -133,7 +133,7 @@ namespace PanelApp
                 if (wallOn && !live && clock.ElapsedMilliseconds - pickedAt > 1500) { int p = RemoteLink.Load(pageFile); if (p != onScreen) { bool follow = !Moved; onScreen = p; if (follow) { page = p; chosen = null; stale = true; if (editing) Rebuild(); } } } } Watch(); int turn;
             // The page was changed from elsewhere. Whoever is looking at another page here stays there. Just after a press the display may still be on its way.
             if (live && clock.ElapsedMilliseconds - pickedAt > 1500 && link.Page != onScreen) { bool follow = !Moved; onScreen = link.Page; if (follow) { page = onScreen; chosen = null; stale = true; if (editing) Rebuild(); } }
-            bool offer = !editing && Moved; if (send.Visible != offer) { send.Visible = offer; Invalidate(); }
+            var seen = picture; bool offer = !editing && Moved; if (send.Visible != offer) { send.Visible = offer; Invalidate(); }
             if (live && !usbOff && !editing && !Moved && link.Page == page)
             {
                 if (clock.ElapsedMilliseconds - frontAt < 10000) Ready(); else Unready();
@@ -147,8 +147,10 @@ namespace PanelApp
                 if (clock.ElapsedMilliseconds >= nextDraw) { nextDraw = clock.ElapsedMilliseconds + 1000; var latest = feed.Latest; CardsChanged(); face.Draw(latest, page, picture); face.Release(page); SkySays(latest.SkyNote); }
                 var f = draft.Is("flames") ? fire : null; if (f != null) { double at = clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0; f.At(at, flames); }
                 face.Burn(f == null ? null : flames, page, picture); turn = draft.Turn;
+                // The same floating embers as on the screen.
+                if (f != null && sparks.Length > 0) { int wide = draft.Upright ? 320 : 480; if (emberW != wide) { emberW = wide; ember = new Embers(wide, 800 - wide, sparks.Length, 7); } face.Sparks(dots, ember.Fill(clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0, dots), page, picture, sparks); Face.With(sparks, picture, seen = lively); }
             }
-            var old = shot; shot = Face.FromPanel(picture, turn); if (old != null) old.Dispose(); if (turn != shownTurn) { shownTurn = turn; Place(); Invalidate(); } else Invalidate(new Rectangle(0, 0, Room, ClientSize.Height));
+            var old = shot; shot = Face.FromPanel(seen, turn); if (old != null) old.Dispose(); if (turn != shownTurn) { shownTurn = turn; Place(); Invalidate(); } else Invalidate(new Rectangle(0, 0, Room, ClientSize.Height));
             if (editing) Status(); if (editing && tab == 4 && clock.ElapsedMilliseconds - listedAt > 2000 && MouseButtons == MouseButtons.None) { listedAt = clock.ElapsedMilliseconds; if (Listed() != listed) Rebuild(); } if (editing && tab == 1 && !miniLit && fire != null && grab < 0) Rebuild();      // the flames are loaded now, so the small picture gets them too
         }
 
