@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free software for the 3.5 inch Turing / TURZX USB screen - Fire Panel</title>
+<meta name="description" content="A free alternative to the program that comes with the 3.5 inch Turing / TURZX USB screen (USB35INCHIPSV2). PC temperatures and frame rate over moving flames. It repairs a frozen screen by itself.">
+<link rel="canonical" href="https://firepanelapp.github.io/fire-panel/turzx.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Free software for the 3.5 inch Turing / TURZX screen">
+<meta property="og:description" content="PC temperatures and frame rate over moving flames. It repairs a frozen screen by itself.">
+<meta property="og:url" content="https://firepanelapp.github.io/fire-panel/turzx.html">
+<meta property="og:image" content="https://firepanelapp.github.io/fire-panel/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<nav><div class="in">
+  <b><a href="index.html"><img src="img/icon.png" alt="">Fire Panel</a></b>
+  <a href="guide.html">Guide</a><a href="privacy.html">Privacy</a><a href="index.html#get">Download</a>
+</div></nav>
+<main id="main" class="band text"><div class="in">
+  <h1>Free software for the 3.5 inch Turing / TURZX screen</h1>
+  <p>The small USB screen is a nice piece of hardware. Ours kept freezing with the program it came with, so we made a new one. Fire Panel shows your PC's temperatures, frame rate, delay, memory, drives and the weather, over moving flames or a calm picture.</p>
+  <figure><img src="img/main.png" width="480" height="320" style="max-width:480px" alt="Fire Panel's main page with example numbers: processor and graphics card temperatures, memory, network and drive, with flames behind them"><figcaption>A real picture from the program, with example numbers.</figcaption></figure>
+
+  <h2>What it does differently</h2>
+  <ul>
+    <li><b>It repairs itself.</b> When the screen drops out, Fire Panel brings it back, mostly in about a quarter of a second. If the screen freezes fully, it switches the screen off and on again through Windows.</li>
+    <li><b>Six pages:</b> main, processor, graphics card, drives, memory and your PC's parts.</li>
+    <li><b>Your own look:</b> move and resize every box, choose the numbers, the colors, the flames or your own photo.</li>
+    <li><b>Nothing by surprise:</b> the screen only changes when you press <b>Apply to screen</b>.</li>
+    <li><b>Free and open source.</b> No account, no ads.</li>
+  </ul>
+
+  <h2>Does it fit my screen?</h2>
+  <p>It works with one model: the 3.5 inch screen that has <b>USB35INCHIPSV2</b> in its device path. Many screens look the same and are different inside. Setup tells you before anything is changed. To check it yourself, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property.</p>
+  <p>If yours is another model, or you use a Mac or Linux, look at <a href="https://github.com/mathoudebine/turing-smart-screen-python">turing-smart-screen-python</a>. It is free too and knows many more screens. Fire Panel can still run in a window or on any monitor.</p>
+
+  <h2>What you should know first</h2>
+  <ul>
+    <li>It is a beta. We have tried it on one real PC so far.</li>
+    <li>Setup gives the screen a driver that Windows already has (WinUSB). The program that came with the screen stops working with it until you remove Fire Panel. Leave the screen plugged in while you remove it, and it gets its old driver back.</li>
+    <li>After several minutes of very heavy work the screen can still stop for a moment, now and then for about two seconds, and then goes on by itself.</li>
+    <li>Only for Windows 10 and 11, 64-bit.</li>
+  </ul>
+  <p style="margin-top:28px"><a class="btn" href="index.html#get">Get Fire Panel</a></p>
+  <p class="small">Turing and TURZX belong to their owners. Fire Panel is not connected with them.</p>
+</div></main>
+<footer><div class="in"><a href="index.html">Fire Panel</a><a href="guide.html">Guide</a><a href="privacy.html">Privacy</a><a href="licenses.html">Licenses</a></div></footer>
+</body>
+</html>
