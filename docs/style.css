@@ -48,7 +48,8 @@ nav .in>a:hover{color:#fff}
 .desk{height:12px;margin-inline:-4%;border-radius:50%;background:#0008}
 
 .fire .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 48px}
-.fire strong{display:block;color:#ffb14d;font-size:clamp(24px,2.6vw,32px);line-height:1.12;margin-bottom:8px}
+.fire p{margin:0;max-width:none}
+.fire h2{display:block;color:#ffb14d;font-size:clamp(24px,2.6vw,32px);line-height:1.12;margin-bottom:8px}
 
 .try .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,64px);align-items:center}
 .remote p{margin:14px 0 34px;color:#f3d9c2;font-size:19px}
@@ -75,6 +76,7 @@ nav .in>a:hover{color:#fff}
 .get .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
 .get .in{position:relative}
 .get p{margin:16px 0 24px}
+.get .btns+.small{margin-top:14px}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 24px;align-content:start}
 dt{color:#ffc583}dd{margin:0}
 

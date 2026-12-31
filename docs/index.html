@@ -23,7 +23,7 @@
 
 <nav><div class="in">
   <b><a href="index.html"><img src="img/icon.png" alt="">Fire Panel</a></b>
-  <a href="#look">Look</a><a href="#safe">Safety</a><a href="guide.html">Guide</a><a href="#made">How it was made</a><a href="#get">Download</a>
+  <a href="#look">Look</a><a href="#safe">Safety</a><a href="guide.html">Guide</a><a href="#made">How it was made</a><a href="https://github.com/firepanelapp/fire-panel">GitHub</a><a href="#get">Download</a>
 </div></nav>
 
 <main id="main">
@@ -40,9 +40,12 @@
 </div></section>
 
 <section class="band fire"><div class="in">
-  <div><strong>Fast, accurate numbers, even under load</strong>Temperatures, load and frame rate come straight from your PC, refresh every second and are on your screen moments later. In heavy games the numbers come first, and the flames make room for them. Yellow means a part gets warm, red means hot.</div>
-  <div><strong>Stable, and it repairs itself</strong>Built to run steadily all day, also while you play. If the USB screen drops out, Fire Panel normally brings it back by itself, mostly in about a quarter of a second.</div>
-  <div><strong>Quiet and private</strong>No account, no ads, no tracking. It never opens or changes a game, and it stays behind full-screen games.</div>
+  <div><h2>Fast, accurate numbers, even under load</h2>
+<p>Temperatures, load and frame rate come straight from your PC, refresh every second and are on your screen moments later. In heavy games the numbers come first, and the flames make room for them. Yellow means a part gets warm, red means hot.</p></div>
+  <div><h2>Stable, and it repairs itself</h2>
+<p>Built to run steadily all day, also while you play. If the USB screen drops out, Fire Panel normally brings it back by itself, mostly in about a quarter of a second.</p></div>
+  <div><h2>Quiet and private</h2>
+<p>No account, no ads, no tracking. It never opens or changes a game, and it stays behind full-screen games.</p></div>
 </div></section>
 
 <section class="band try" id="look"><div class="in">
@@ -68,7 +71,7 @@
   <p class="lead">Fire Panel is not malicious. It reads your PC's numbers and draws them, and it has been tested over and over in simulations.</p>
   <div class="two">
     <div><h3>Play your games with it</h3><p>Fire Panel stays out of your games. It never goes inside a game, changes nothing in it, sends it no keys or clicks, and stays behind full-screen games. It gets the frame rate from Windows itself. Joshua Barton, who started this project, has played just about every game on the PC it was made on with Fire Panel running, and has had no anti-cheat problems.</p></div><div><h3>Anti-cheat programs</h3><p>Only the processor's temperature needs an extra driver, PawnIO. It is signed, it is optional, and it was running in those games too. The only anti-cheat we know of that has blocked it is FACEIT, which shows a message and <a href="https://support.faceit.com/hc/en-us/articles/360014237259--Forbidden-driver-error-message-and-blocked-drivers">asks for its latest version</a>. Every anti-cheat maker sets its own rules. If one ever complains about this driver, remove PawnIO under Installed apps in Windows. Everything else keeps working.</p></div>
-<div><h3>No malware, nothing hidden</h3><p>We put no viruses, spyware, ads or hidden programs in it. All of <a href="https://github.com/firepanelapp/fire-panel">Fire Panel's code is public</a>, so anyone can check that. Get the installer only from this website or our GitHub page.</p></div>
+<div><h3>No malware, nothing hidden</h3><p>We put no viruses, spyware, ads or hidden programs in it. All of <a href="https://github.com/firepanelapp/fire-panel">Fire Panel's code is public</a>, so anyone can check that. Get the installer only from this website or <a href="https://github.com/firepanelapp/fire-panel">our GitHub page</a>.</p></div>
     <div><h3>Your personal info is safe</h3><p>There is no account, and it never asks for your name, email, passwords or payment details. It does not look through your documents, photos or browser, does not record what you type, and does not use your camera or microphone. The only picture of yours it opens is one you choose yourself.</p></div>
     <div><h3>Your hardware is safe</h3><p>From your PC's parts Fire Panel only reads numbers, such as temperatures and speeds. The only thing it controls is the small USB screen. It never overclocks, and it never changes your fans, voltages or power limits. Two parts use a driver, the USB screen and the processor's temperature. Setup shows you both and lets you leave them out. Only if your PC already has the temperature driver, Fire Panel uses it.</p></div>
     <div><h3>Tested heavily, again and again</h3><p>We run more than 600 automatic checks before a new version goes out, many of them on simulated PCs, screens and Windows installations. They act out real trouble on purpose, such as a screen that drops out, a damaged file or an installation that is cut off halfway.</p></div>
@@ -108,15 +111,18 @@
   <details><summary>How fast are the numbers?</summary><p>Fast. Temperatures, load and frame rate refresh every second. On our real test PC the main numbers on the screen were almost always at most about a second old, even in a 37-minute game and during benchmarks. Drive temperatures refresh every few seconds, and the weather about every ten minutes.</p></details>
   <details><summary>Do I need the internet?</summary><p>Only for the download. After that Fire Panel also works offline. You then see no weather and no ping, and it cannot look for new versions.</p></details>
   <details><summary>How do I know whether my USB screen fits?</summary><p><a href="turzx.html">More about the 3.5 inch Turing / TURZX screen</a>. Setup finds the tested screen and tells you before it changes anything. To check without Setup, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property. For the tested screen that line is exactly <b>USB\<wbr>VID_1A86&amp;PID_5722\<wbr>USB35INCHIPSV2</b>. If yours is one of the experimental ones, Fire Panel Remote shows it by name under Settings, Screens. If it is not supported yet, <a href="https://github.com/firepanelapp/fire-panel/issues">tell us the model</a>. The name is enough, please leave out the serial number.</p></details>
-  <details><summary>How do I get rid of it?</summary><p>Open Windows Settings, Apps, Installed apps (Apps &amp; features in Windows 10), Fire Panel, Uninstall. Keep the USB screen plugged in, so it can get its old driver back. <a href="guide.html#remove">What may stay on your PC</a></p></details>
+  <details><summary>How do I get rid of it?</summary><p>Open Windows Settings, Apps, Installed apps (Apps &amp; features in Windows 10), Fire Panel, Uninstall. Keep the USB screen plugged in, so it can get its old driver back. Your settings, saved looks, pictures you added and problem reports can stay on your PC, and the optional PawnIO driver has its own entry under Installed apps. <a href="guide.html#remove">The guide shows how to remove those too</a>.</p></details>
 </div></section>
 
 <section class="band get" id="get"><div class="in">
   <div>
     <h2>Download</h2>
-    <p>One file with everything inside. Only the optional driver for the processor's temperature is loaded from its maker. Windows asks for permission once. Without it Fire Panel still works in a window or on a monitor, but not on the USB screen, and without the processor's temperature, the frame rate and the delay in games.</p>
+    <p>One file with everything inside. Windows asks for your permission once during Setup. If you say no, Fire Panel still runs in a window or on a monitor, but the USB screen, the processor's temperature, the frame rate and the delay in games stay off.</p><p>The optional driver PawnIO is only for the processor's temperature. It is loaded from its maker, and the USB screen does not need it.</p>
     
+    <div class="btns">
     <a class="btn" href="https://github.com/firepanelapp/fire-panel/releases/download/v0.23.3/Fire-Panel-Setup.exe">Download beta 0.23.3</a>
+    <a class="btn quiet" href="https://github.com/firepanelapp/fire-panel">See the code on GitHub</a>
+    </div>
     <p class="small">The installer has no paid signature yet, so Windows may warn you that it does not know it.</p>
 <p class="small sum">SHA-256 of the file: 8E3D079D0DF0F73B966C0422CC3CC898C3F46E42878EDD023950F723B4AE5FBF</p>
   </div>
