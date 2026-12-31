@@ -16,6 +16,7 @@ It is a beta. It has been tested heavily in simulations, but only a little on re
 - **Your hardware is safe:** from the PC's parts it only reads numbers, such as temperatures and speeds. The only thing it controls is the small USB screen. It never overclocks and never changes fans, voltages or power limits.
 - **Tested heavily:** we run more than 600 automatic checks before a new version goes out, many of them on simulated PCs, screens and Windows installations.
 - **Checked updates:** when it updates itself, it checks our signature first and refuses a file that was changed.
+- **Live, even under load:** temperatures, load and frame rate are read about once a second and shown moments later. In heavy games the flames step back a little so the numbers keep up.
 - **Stable:** built to run steadily all day. If the USB screen drops out, it normally brings it back by itself.
 
 The driver change for the USB screen and the driver for the processor's temperature go deeper into Windows. Setup shows you both and lets you leave them out. Only if the PC already has the temperature driver, Fire Panel uses it.
