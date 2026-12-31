@@ -39,7 +39,7 @@ namespace PanelApp
     sealed class Number : Form
     {
         readonly string big, small;
-        Number(Display d, int n) { big = n.ToString(); small = d.Name; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Skin.Side; int h = Math.Max(160, d.Area.Height / 4), w = h * 2; Bounds = new Rectangle(d.Area.X + (d.Area.Width - w) / 2, d.Area.Y + (d.Area.Height - h) / 2, w, h); var t = new System.Windows.Forms.Timer { Interval = 3500 }; t.Tick += delegate { t.Dispose(); Close(); Dispose(); }; t.Start(); }
+        Number(Display d, int n) { big = n.ToString(); small = d.Name; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Skin.Side; int h = Math.Max(160, d.Area.Height / 4), w = h * 2; Bounds = new Rectangle(d.Area.X + (d.Area.Width - w) / 2, d.Area.Y + (d.Area.Height - h) / 2, w, h); var age = Stopwatch.StartNew(); var t = new System.Windows.Forms.Timer { Interval = 250 }; Disposed += delegate { t.Dispose(); }; t.Tick += delegate { if (age.ElapsedMilliseconds < 3500 && !Games.On()) return; t.Stop(); Close(); }; t.Start(); }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x080000A0; return c; } }
         protected override void OnPaint(PaintEventArgs e)
@@ -136,24 +136,64 @@ namespace PanelApp
         protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Escape && Where != null) host.Off(this); else if (e.KeyCode == Keys.Right) host.Turn(this, 1); else if (e.KeyCode == Keys.Left) host.Turn(this, -1); }
         protected override void OnFormClosing(FormClosingEventArgs e) { gone = true; if (Where == null && WindowState == FormWindowState.Normal) host.Moved(Bounds); if (e.CloseReason == CloseReason.UserClosing) host.Off(this); base.OnFormClosing(e); }
 
-        bool Covered()
+        readonly DrawHealth health = new DrawHealth();
+        long retryDraw;
+        public long NextRepair;
+        public bool Repair { get { return health.Repair; } }
+        IntPtr previous;
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+        [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
+        int Missing(long ms)
         {
-            var f = GetForegroundWindow(); if (f == IntPtr.Zero || f == hwnd) return false; Box b; if (!GetWindowRect(f, out b)) return false; var a = Where != null ? Where.Area : Screen.FromHandle(hwnd).Bounds; if (b.L > a.Left || b.T > a.Top || b.R < a.Right || b.B < a.Bottom) return false;
+            dirty = true;
+            if (GetForegroundWindow() != IntPtr.Zero) return -1;
+            // Only probe after failure. Never switch desktops. Unknown errors remain faults.
+            IntPtr desktop = OpenInputDesktop(0, false, 1);
+            if (desktop == IntPtr.Zero) {
+                int code = DrawHealth.Missing(true, Marshal.GetLastWin32Error() == 5);
+                if (code == 0) retryDraw = ms + 500;
+                return code;
+            }
+            CloseDesktop(desktop); return -1;
+        }
+        bool Covered(IntPtr f)
+        {
+            if (f == IntPtr.Zero || f == hwnd) return false; Box b; if (!GetWindowRect(f, out b)) return false; var a = Where != null ? Where.Area : Screen.FromHandle(hwnd).Bounds; if (b.L > a.Left || b.T > a.Top || b.R < a.Right || b.B < a.Bottom) return false;
             var s = new StringBuilder(64); GetClassNameW(f, s, 64); string c = s.ToString(); return c != "Progman" && c != "WorkerW";
         }
         // Called by the drawing thread, about 30 times a second.
         // 1: something was drawn, 0: there was nothing to do, -1: Windows drew nothing.
-        public int Step(long ms, Reading r, Look look, int wanted, FireLoop fire) { lock (busy) return Draw(ms, r, look, wanted, fire); }
+        public int Step(long ms, Reading r, Look look, int wanted, FireLoop fire) {
+            lock (busy)
+            {
+                if (ms < retryDraw) return 0;
+                int result;
+                try { result = Draw(ms, r, look, wanted, fire); }
+                catch (Exception) { dirty = true; result = -1; }
+                if (result < 0) retryDraw = ms + 500;
+                health.Record(result, ms); return result;
+            }
+        }
         int Draw(long ms, Reading r, Look look, int wanted, FireLoop fire)
         {
-            if (gone || hwnd == IntPtr.Zero || w < 32 || h < 32) return 0; if (ms >= nextLook) { nextLook = ms + 500; behind = Covered(); } if (behind) return 0; int cw = w, ch = h, light = look.BrightnessAt(DateTime.Now); bool full = false; double t = ms / 1000.0 * look.Num("flame_speed") / 107.0; long began = Stopwatch.GetTimestamp();
+            if (gone || hwnd == IntPtr.Zero || w < 32 || h < 32) return 0; var front = GetForegroundWindow();
+            if (front != previous || ms >= nextLook) {
+                previous = front; nextLook = ms + 150;
+                bool covered = Covered(front); if (behind && !covered) dirty = true; behind = covered;
+            }
+            if (behind) return 0; int cw = w, ch = h, light = look.BrightnessAt(DateTime.Now); bool full = false; double t = ms / 1000.0 * look.Num("flame_speed") / 107.0; long began = Stopwatch.GetTimestamp();
             if ((canvas.W != cw || canvas.H != ch) && canvas.W > 0 && ms < nextSize) return 0;      // while somebody drags the edge, a new size is drawn a few times a second, not at every step
             if (canvas.W != cw || canvas.H != ch) nextSize = ms + 150; if (canvas.W != cw || canvas.H != ch || mark != look.Mark || lit != light) { canvas.Size(look, cw, ch, DateTime.Now); mark = look.Mark; lit = light; full = true; } if (dirty || wanted != page) full = true;
             if (full || ms >= nextRead) { dirty = false; nextRead = ms + 1000; page = wanted; canvas.Fill(r, page, fire, t); full = true; } else if (canvas.Moves && fire != null) canvas.Burn(fire, t); else return 0;
-            bool drew; var dc = GetDC(hwnd); if (dc == IntPtr.Zero) return -1; try { drew = canvas.Put(dc, full ? 0 : canvas.Top); } finally { ReleaseDC(hwnd, dc); } double took = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency; Ms = Drawn == 0 ? took : Ms * 0.95 + took * 0.05; Drawn++; return drew ? 1 : GetForegroundWindow() == IntPtr.Zero ? 0 : -1;
+            bool drew; var dc = GetDC(hwnd); if (dc == IntPtr.Zero) return Missing(ms); try { drew = canvas.Put(dc, full ? 0 : canvas.Top); } finally { ReleaseDC(hwnd, dc); } double took = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency; Ms = Drawn == 0 ? took : Ms * 0.95 + took * 0.05; Drawn++; return drew ? 1 : Missing(ms);
         }
         protected override void Dispose(bool all) { gone = true; base.Dispose(all); }
-        public void Free() { lock (busy) { gone = true; canvas.Dispose(); } }      // never while the other thread is still drawing with it
+        public bool TryFree()
+        {
+            gone = true;
+            if (!Monitor.TryEnter(busy)) return false;
+            try { canvas.Dispose(); return true; } finally { Monitor.Exit(busy); }
+        }      // never while the other thread is still drawing with it
     }
 
     sealed class WallHost : ApplicationContext
@@ -161,8 +201,8 @@ namespace PanelApp
         [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
         [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
         readonly string home; readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 1000 }; readonly object gate = new object(); readonly List<WallForm> forms = new List<WallForm>(); volatile Screens screens; DateTime seen = DateTime.MinValue; volatile bool over; readonly Thread painter; string layout = "";
-        readonly string adapter; readonly Look normal; public bool Trial;
-        public WallHost(string home, string adapter, Look normal) { this.home = home; this.adapter = adapter; this.normal = normal; Pc.Start(home, false, null); Guard.Read(home, System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); screens = Screens.TryLoad(home); known = screens != null; if (!known) screens = new Screens(); born = Mine(); timer.Tick += delegate { Check(); Alive(); Renewed(); Newer(); Healthy(); try { if (!Trial && !over) { if (asked == null) asked = new EventWaitHandle(false, EventResetMode.AutoReset, Games.WallStop); if (asked.WaitOne(0)) Quit(); } } catch (Exception) { } }; timer.Start(); painter = new Thread(Paint) { IsBackground = true, Name = "wall", Priority = ThreadPriority.BelowNormal }; Check(); painter.Start(); }
+        readonly string adapter; readonly Look normal; public readonly bool Trial;
+        public WallHost(string home, string adapter, Look normal, bool trial = false) { Trial = trial; this.home = home; this.adapter = adapter; this.normal = normal; Pc.Start(home, false, null); Guard.Read(home, System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); screens = Screens.TryLoad(home); known = screens != null; if (!known) screens = new Screens(); born = Mine(); timer.Tick += delegate { CheckSafely(); Alive(); Renewed(); Newer(); Healthy(); try { if (!Trial && !over) { if (asked == null) asked = new EventWaitHandle(false, EventResetMode.AutoReset, Games.WallStop); if (asked.WaitOne(0)) Quit(); } } catch (Exception) { } }; timer.Start(); painter = new Thread(Paint) { IsBackground = true, Name = "wall", Priority = ThreadPriority.BelowNormal }; Alive(); CheckSafely(); if (!over) painter.Start(); }
         EventWaitHandle pulse; Process sitter; DateTime sitterAt = DateTime.MinValue; long painted = Stopwatch.GetTimestamp();
         // A sign of life every second, as long as the pictures really move on. Without it for 30 seconds the sitter starts this program again.
         void Alive()
@@ -200,17 +240,59 @@ namespace PanelApp
         void Little()
         {
             var want = over ? new Dictionary<string, int>() : screens.Small; foreach (var v in Smalls) { int turn; if (want.TryGetValue(v.Key, out turn) && turn == v.Turn) continue; lock (gate) small.Remove(v); v.Leave(); parting.Add(v); }
-            foreach (var v in parting.ToArray()) if (v.Ended) parting.Remove(v); else v.Hurry();
+            foreach (var v in parting.ToArray()) if (v.Ended) { v.DisposeEvents(); parting.Remove(v); } else v.Hurry();
             foreach (var s in want.OrderBy(x => x.Key, StringComparer.Ordinal).Take(4)) if (Smalls.Concat(parting).All(v => !string.Equals(v.Key, s.Key, StringComparison.OrdinalIgnoreCase))) { var v = new SmallView(s.Key, s.Value, Say).Start(); lock (gate) small.Add(v); }
         }
 
         // Once a second: were the settings changed, or a monitor plugged in or pulled out?
+        readonly List<WallForm> retired = new List<WallForm>();
+        void Retire(WallForm f)
+        {
+            f.Hide(); if (f.TryFree()) f.Dispose(); else retired.Add(f);
+        }
+        void RepairForms()
+        {
+            foreach (var f in Forms)
+            {
+                if (!f.Repair || f.IsDisposed || age.ElapsedMilliseconds < f.NextRepair || Games.On()) continue;
+                f.NextRepair = age.ElapsedMilliseconds + 120000;
+                WallForm next = null;
+                try {
+                    next = new WallForm(this, f.Where, Displays.All().Count == 1, f.Where == null ? f.Bounds : f.Where.Area);
+                    if (f.Where == null) next.WindowState = f.WindowState;
+                    next.NextRepair = f.NextRepair; next.Show();
+                } catch (Exception e) {
+                    if (next != null) Retire(next);
+                    Say("Monitor replacement failed: " + e.GetType().Name); continue;
+                }
+                lock (gate) forms[forms.IndexOf(f)] = next;
+                Retire(f); Say("Recreated one monitor after repeated drawing failures.");
+            }
+        }
+        long retryLayout;
+        void CheckSafely()
+        {
+            if (Trial) { Check(); return; }
+            if (over || age.ElapsedMilliseconds < retryLayout) return;
+            try { Check(); }
+            catch (Exception e) {
+                retryLayout = age.ElapsedMilliseconds + 15000;
+                Say("Monitor check failed, retry in 15 seconds: " + e.GetType().Name);
+            }
+        }
         void Check()
         {
+            foreach (var oldForm in retired.ToArray()) if (oldForm.TryFree()) { retired.Remove(oldForm); oldForm.Dispose(); }
             Keep(); try { string f = Path.Combine(home, Screens.FileName); var t = File.Exists(f) ? File.GetLastWriteTimeUtc(f) : DateTime.MinValue; if (t != seen) { var z = Screens.TryLoad(home); if (z != null) { foreach (var w in late) w(z); seen = t; screens = z; known = true; } } } catch (Exception) { } if (!known) return; if (!screens.Any && late.Count == 0 /* else it is closed, but not written down yet */) { if (closed && !Trial) Screens.Run(false); Quit(); return; } if (!Trial) Little();
-            var all = Displays.All(); var want = all.Where(d => screens.On.Contains(d.Id)).ToList(); string now = string.Join("|", want.Select(d => d.Id + d.Area)) + (screens.Window ? "|window" : "") + (all.Count == 1); if (now == layout) return; layout = now; foreach (var f in Forms) if (f.Where == null && screens.Window && f.WindowState == FormWindowState.Normal && f.Bounds != screens.Place) Moved(f.Bounds);      // it is made anew below, where it was moved to
-            WallForm[] old; lock (gate) { old = forms.ToArray(); forms.Clear(); } foreach (var f in old) { f.Hide(); f.Free(); f.Dispose(); }
-            var made = want.Select(d => new WallForm(this, d, all.Count == 1, d.Area)).ToList(); if (screens.Window) made.Add(new WallForm(this, null, false, screens.Place)); foreach (var f in made) f.Show(); lock (gate) forms.AddRange(made);
+            var all = Displays.All(); var want = all.Where(d => screens.On.Contains(d.Id)).ToList(); string now = string.Join("|", want.Select(d => d.Id + d.Area)) + (screens.Window ? "|window" : "") + (all.Count == 1); if (now == layout) { RepairForms(); return; } foreach (var f in Forms) if (f.Where == null && screens.Window && f.WindowState == FormWindowState.Normal && f.Bounds != screens.Place) Moved(f.Bounds);      // it is made anew below, where it was moved to
+            var made = new List<WallForm>();
+            try {
+                foreach (var d in want) made.Add(new WallForm(this, d, all.Count == 1, d.Area));
+                if (screens.Window) made.Add(new WallForm(this, null, false, screens.Place));
+                foreach (var f in made) f.Show();
+            } catch { foreach (var f in made) Retire(f); throw; }
+            WallForm[] old; lock (gate) { old = forms.ToArray(); forms.Clear(); forms.AddRange(made); layout = now; }
+            foreach (var f in old) Retire(f);
         }
         public void Quit() { over = true; timer.Stop(); for (int i = 0; i < 8 && late.Count > 0; i++) { Thread.Sleep(250); Keep(); } foreach (var f in Forms) f.Hide(); if (painter.IsAlive) painter.Join(3000); Little(); for (int i = 0; i < 70 && parting.Count > 0; i++) { Thread.Sleep(50); Little(); } ExitThread(); }
         public bool Over { get { return over; } }
@@ -220,7 +302,7 @@ namespace PanelApp
         public void Moved(Rectangle r) { Change(z => z.Place = r); }
         public void Off(WallForm f)
         {
-            string id = f.Where == null ? null : f.Where.Id; Change(z => { if (id == null) z.Window = false; else z.On.Remove(id); }); closed = true; var t = new System.Windows.Forms.Timer { Interval = 10 }; t.Tick += delegate { t.Dispose(); Check(); }; t.Start();
+            string id = f.Where == null ? null : f.Where.Id; Change(z => { if (id == null) z.Window = false; else z.On.Remove(id); }); closed = true; var t = new System.Windows.Forms.Timer { Interval = 10 }; t.Tick += delegate { t.Dispose(); CheckSafely(); }; t.Start();
         }
         string PageFile { get { return Path.Combine(home, "page.txt"); } }
         // Turning the page here gives this one screen its own page. The USB screen and the others stay as they are. When this is all there is, it turns the common page, so the remote goes on working for it.
@@ -244,7 +326,7 @@ namespace PanelApp
                         {
                             if (feed == null && !Trial) reads = new Mutex(false, Games.WallReads); if (feed == null) readings = feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000);
                             if (ms >= nextSlow) { nextSlow = ms + 300; page = RemoteLink.Load(PageFile); var l = watch.Next(); if (l != null) look = l; game = Games.On(); if (look.Is("flames") && !asked) { asked = true; ThreadPool.QueueUserWorkItem(delegate { try { fire = FireLoop.Load(Path.Combine(home, "fire.loop")) ?? FireLoop.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fire.loop")); } catch (Exception) { } }); } }
-                            var where = screens; bool drew = false, failed = false; foreach (var f in all) { int own = where.PageOf(f.Key), did = f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); drew |= did > 0; failed |= did < 0; } foreach (var v in little) { int own = where.PageOf(v.Key); v.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } if (drew || failed) moving.Went(!failed, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
+                            var where = screens; foreach (var f in all) { int own = where.PageOf(f.Key); f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } foreach (var v in little) { int own = where.PageOf(v.Key); v.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } moving.Went(true, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
                         }
                         catch (Exception e) { moving.Went(false, ms); if (Trial) File.AppendAllText(Path.Combine(home, "wall-trouble.txt"), e + "\r\n"); Thread.Sleep(500); }
                         bool want = look.Is("flames") && !game; if (want != fine) { fine = want; if (fine) timeBeginPeriod(1); else timeEndPeriod(1); }      // even steps, only while flames move outside games
@@ -259,7 +341,7 @@ namespace PanelApp
         // Test: shows a window and the given monitors for some seconds, saves what they look like and what it costs.
         public static int Try(string home, string adapter, Look normal, int seconds)
         {
-            Directory.CreateDirectory(home); var h = new WallHost(home, adapter, normal) { Trial = true }; var notes = new List<string>(); var me = Process.GetCurrentProcess(); var run = Stopwatch.StartNew(); TimeSpan cpu = me.TotalProcessorTime; double from = 0; bool begun = false; var t = new System.Windows.Forms.Timer { Interval = 500 };
+            Directory.CreateDirectory(home); var h = new WallHost(home, adapter, normal, true); var notes = new List<string>(); var me = Process.GetCurrentProcess(); var run = Stopwatch.StartNew(); TimeSpan cpu = me.TotalProcessorTime; double from = 0; bool begun = false; var t = new System.Windows.Forms.Timer { Interval = 500 };
             t.Tick += delegate
             {
                 if (!begun && run.Elapsed.TotalSeconds > 4) { begun = true; cpu = me.TotalProcessorTime; from = run.Elapsed.TotalSeconds; foreach (var f in h.Forms) f.Drawn = 1; } if (run.Elapsed.TotalSeconds < seconds) return; t.Stop(); me.Refresh(); double span = run.Elapsed.TotalSeconds - from; int n = 0;

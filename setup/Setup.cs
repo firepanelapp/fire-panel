@@ -27,7 +27,7 @@ using Microsoft.Win32;
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Fire Panel Setup")]
 [assembly: AssemblyProduct("Fire Panel")]
-[assembly: AssemblyVersion("0.23.1.0")]
+[assembly: AssemblyVersion("0.23.2.0")]
 
 static class Setup
 {
@@ -253,7 +253,7 @@ static class Setup
             if (File.Exists(to)) File.Replace(from, to, null);
             else File.Move(from, to);
         }
-        static void Finish(string folder, string[] names, bool restore, string running)
+        internal static void Finish(string folder, string[] names, bool restore, string running)
         {
             string j = Journal(folder);
             if (!Directory.Exists(j)) return;
@@ -486,6 +486,8 @@ static class Setup
     internal static string Aside(string setup, string to) { string away = Path.Combine(to, "Fire Panel Setup " + Guid.NewGuid().ToString("N") + ".old"); if (!string.Equals(Path.GetPathRoot(setup), Path.GetPathRoot(away), StringComparison.OrdinalIgnoreCase)) return null; try { File.Move(setup, away); return away; } catch (Exception) { return null; } }
     // The permission was refused at the installation, so nothing needs one now. Any doubt means that it is asked for.
     static bool Bare { get { try { return !new[] { "Sensors", "Frames", "Reset" }.Any(k => Directory.Exists(Tools(k))) && Os.Mark(DriverMark) == null && Os.Mark(PortMark) == null && Os.Mark(PauseMark) == null && new[] { "", "Sensors", "Frames", "Reset", "Port" }.All(k => TaskXml(k) == null); } catch (Exception) { return false; } } }
+    // What a setup left behind that was cut off: its own copies of the files from before. The names are the ones that Save was given.
+    static void Settle(string folder, IEnumerable<string> names) { try { FileSet.Finish(folder, names.ToArray(), false, null); } catch (Exception e) { Say("the copies of an earlier setup stay: " + e.Message); } }
     static string RemoveAlone(bool settings, bool driver, bool anyway, Action<string> step)
     {
         Again = false; bool present = Directory.Exists(To); if (present && !AppFits(true)) return Conflict; step("Removing Fire Panel"); bool wall = Full && Os.WallOn; Action back = () => { if (wall) Os.Start(Path.Combine(To, "Fire Panel Remote.exe"), "--wall"); }; int code; try { code = !Os.Admin && !driver && Bare ? 0 : Os.Admin ? Unmachine(driver, anyway) : Raise("--unadmin --owner " + Sid + " --to " + Quoted(To) + (driver ? " --driver" : "") + (anyway ? " --anyway" : "") + (Test == "" ? "" : " --test " + Test)); } catch (Win32Exception) { return "Windows did not get your permission, so nothing was removed."; }
@@ -494,9 +496,9 @@ static class Setup
         if (code == OtherOwner) return Conflict; if (code == -2 || code == Twice) return "An earlier setup is still at work. Wait a few minutes, then open this again."; if (code < 0 || code >= 512) { back(); return "Removing stopped early (" + code + "). Restart the PC, then open this again."; }
         StopApp(To); if (Test == "") try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) if (k != null) k.DeleteValue(RunName, false); } catch (Exception) { }
         if (present) {
-        var mine = Names("app").Where(n => settings || n != "settings.ini").ToList(); mine.AddRange(new[] { "setup.log", "reset.txt.ok", "spare\\settings.ini", "spare\\fire.loop", "spare\\settings.ini.new", "spare\\fire.loop.new" }); if (settings) mine.AddRange(new[] { "look.ini", "place.ini", "screens.ini", "page.txt", "remote.ini", "limits.txt", "panel.log", "reset.txt", "start.ini", "this-pc.ini", "problems.txt", "updates.ini", "settings.damaged.ini" });
+        var mine = Names("app").Where(n => settings || n != "settings.ini").ToList(); mine.AddRange(new[] { "setup.log", "reset.txt.ok", "spare\\settings.ini", "spare\\fire.loop", "spare\\settings.ini.new", "spare\\fire.loop.new" }); if (settings) mine.AddRange(new[] { "look.ini", "place.ini", "screens.ini", "page.txt", "remote.ini", "limits.txt", "panel.log", "panel.log.old", "reset.txt", "start.ini", "this-pc.ini", "problems.txt", "updates.ini", "settings.damaged.ini" });
         bool left = false;
-        mine.AddRange(new[]{"offer.ini","count.ini","update.ini",PendingFile,NoTemp}); if (Full) Os.AtSignIn(UpdateName, null);
+        mine.AddRange(new[]{"offer.ini","count.ini","update.ini",PendingFile,NoTemp}); if (Full) { Os.AtSignIn(UpdateName, null); Os.AtSignIn(AgainName, null); } Settle(To, Names("app").Where(n => n != "settings.ini").Concat(new[] { "Fire Panel Setup.exe" }));
         var versionFolders = new List<string>();
         string updates = Path.Combine(To,"updates");
         string[] programs = Apps.Select(n => n + ".exe").ToArray();
@@ -570,7 +572,7 @@ static class Setup
             if (driver && ours && Full && Os.DriverHere) bad |= 2; // Shared driver ownership cannot be established from a historic flag.
             foreach (string part in new[] { "Frames", "Reset", "Sensors" })      // the note of who owns all this lies in the last one, and goes only when the rest is gone
             {
-                string d = Tools(part); if (!Directory.Exists(d)) continue; var names = Names(part.ToLowerInvariant()); names.AddRange(new[] { "driver.txt", "probe.txt", "last.txt", "task.xml", "setup.log", "reset.log", "reset.log.old" }); if (part == "Reset" && ownPort) names.AddRange(new[] { "PortHelper.exe", "port.log", "port.log.old" }); names.AddRange(names.Select(n => n + ".new").ToArray());
+                string d = Tools(part); if (!Directory.Exists(d)) continue; var names = Names(part.ToLowerInvariant()); Settle(d, part == "Reset" ? names.Concat(Names("port")) : names); names.AddRange(new[] { "driver.txt", "probe.txt", "last.txt", "task.xml", "setup.log", "reset.log", "reset.log.old" }); if (part == "Reset" && ownPort) names.AddRange(new[] { "PortHelper.exe", "port.log", "port.log.old" }); names.AddRange(names.Select(n => n + ".new").ToArray());
                 foreach (string n in names) for (int i = 0; i < 12; i++) try { File.Delete(Path.Combine(d, n)); break; } catch (Exception) { if (!Os.Pretend) Thread.Sleep(250); }
                 if (part == "Sensors" && !(ownPort && File.Exists(portExe)) && !new[] { "Sensors", "Frames", "Reset" }.Any(k => Names(k.ToLowerInvariant()).Any(n => File.Exists(Path.Combine(Tools(k), n))))) try { File.Delete(Path.Combine(d, OwnerFile)); } catch (Exception) { } try { Directory.Delete(d, false); } catch (Exception e) { Say(part + " folder stays: " + e.Message); bad |= 4; }
             }

@@ -205,7 +205,19 @@ namespace PanelApp
         int owed, silent; bool unsure; long arrived; static void Halt(string why) { throw new IOException(why); }
         void Run()
         {
-            try { Loop(); } catch (Exception e) { say("Small screen: " + e.Message); } finally { ready = false; ended = true; } }
+            try {
+                // Keep the same connection history (unsure, silent, owed, arrived) across failures.
+                while (!gone) {
+                    try { Loop(); }
+                    catch (Exception e) {
+                        ready = false;
+                        if (gone) break;
+                        try { say("Small screen worker: " + e.GetType().Name + ". Retry in 15 seconds."); } catch (Exception) { }
+                        stop.WaitOne(15000);
+                    }
+                }
+            } finally { ready = false; ended = true; }
+        }
         void Loop()
         {
             int tries = 0; bool told = false, away = false; while (!gone)
@@ -288,6 +300,14 @@ namespace PanelApp
         readonly Stopwatch leaving = new Stopwatch(); public bool Ended { get { return ended || !pump.IsAlive; } }
         public void Leave() { if (gone) return; gone = true; leaving.Start(); stop.Set(); fresh.Set(); lock (busy) canvas.Dispose(); }
         public void Hurry() { if (Ended || leaving.ElapsedMilliseconds < 2500) return; cut = true; var x = wire; if (x != null) x.Cancel(); }
-        public void Free() { Leave(); var w = Stopwatch.StartNew(); while (!Ended && w.ElapsedMilliseconds < 3500) { Hurry(); Thread.Sleep(5); } }
+        bool disposedEvents;
+        public void DisposeEvents()
+        {
+            lock (busy) {
+                if (!gone || !Ended || disposedEvents) return;
+                disposedEvents = true; fresh.Dispose(); stop.Dispose();
+            }
+        }
+        public void Free() { Leave(); var w = Stopwatch.StartNew(); while (!Ended && w.ElapsedMilliseconds < 3500) { Hurry(); Thread.Sleep(5); } DisposeEvents(); }
     }
 }

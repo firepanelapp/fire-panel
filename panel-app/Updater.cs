@@ -253,6 +253,24 @@ namespace PanelApp
 
     // Whether the pictures still move on. One that fails now and then does not matter, half a minute of nothing else does.
     // But not in the first ten minutes of a program: a fault that a new start does not cure must not make it start again all the time. ms counts from its start.
+    // The same for one monitor alone, so that a bad one is made anew and the others go on. Only the painter records results. A delayed UI check must not replace a recovered form.
+    sealed class DrawHealth
+    {
+        long first = -1, last;
+        public volatile bool Repair;
+        public void Record(int result, long ms)
+        {
+            if (result > 0 || ms - last > 5000) { first = -1; Repair = false; }
+            if (result >= 0) return;
+            if (first < 0) first = ms;
+            last = ms; Repair = ms - first >= 30000;
+        }
+        internal static int Missing(bool noForeground, bool inaccessible)
+        {
+            return noForeground && inaccessible ? 0 : -1;
+        }
+    }
+
     sealed class Moving { long since = -1, last; public void Went(bool well, long ms) { if (well) since = -1; else { if (since < 0 || ms - last > 5000) since = ms; last = ms; } } /* a fault from before a pause, such as a game in front, does not count on */ public bool Still(long ms) { return since < 0 || ms < 600000 || ms - last > 5000 || ms - since < 30000; } }
 
     // The sign of life for an update: which program runs, which version it is, and that its pictures go on. Written by the loop that draws, not by a guard beside it.

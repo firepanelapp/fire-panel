@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Guide - Fire Panel</title>
 <meta name="description" content="How to install Fire Panel, choose where it shows, change its look, and what to do when something looks wrong.">
+<link rel="canonical" href="https://firepanelapp.github.io/fire-panel/guide.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Guide - Fire Panel">
+<meta property="og:description" content="How to install Fire Panel, choose where it shows, change its look, and what to do when something looks wrong.">
+<meta property="og:url" content="https://firepanelapp.github.io/fire-panel/guide.html">
+<meta property="og:image" content="https://firepanelapp.github.io/fire-panel/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -25,12 +32,12 @@
   <ol>
     <li>Plug in your 3.5 inch USB screen, if you have one. Fire Panel works without it too.</li>
     <li>Open <b>Fire-Panel-Setup.exe</b> with a normal double-click. Everything is inside, except one optional driver.</li>
-    <li>Windows may show a blue window, "Windows protected your PC". It often does that with a new program that few people have opened yet and that has no paid signature. Only go on if the file came from this website. To be sure, compare its fingerprint: the download page shows the SHA-256 of the file. Then press <b>More info</b> and <b>Run anyway</b>. Some PCs, like those of a school or a company, do not allow it at all.</li>
+    <li>Windows may show a blue window, "Windows protected your PC". It often does that with a new program that few people have opened yet and that has no paid signature. Only go on if the file came from this website. To be sure, compare its fingerprint: the download page shows the SHA-256 of the file. To see the one of your file, open Windows PowerShell, type <b>Get-FileHash</b> and a space, drag the file into that window and press Enter. Both must be the same. Then press <b>More info</b> and <b>Run anyway</b>. Some PCs, like those of a school or a company, do not allow it at all.</li>
     <li>Choose where it should show: tick <b>Show it on my small USB screen</b>, <b>Show it on my monitor, in a window</b>, or both.</li>
     <li>Leave <b>Show the CPU temperature</b> ticked, or untick it. It needs a driver called PawnIO, which is loaded from its maker. Without it the processor box shows the load as its big number. If your PC already has PawnIO, the tick stays on.</li>
     <li>Press <b>Install</b> and say yes when Windows asks for permission. If you say no, Fire Panel still works in a window or on a monitor, but not on the USB screen, and without the CPU temperature, the frame rate and the delay in games. You can run the installer again later for the rest. In a Windows account without admin rights there is no CPU temperature, no frame rate, no delay in games and no repair of a fully frozen USB screen.</li>
   </ol>
-  <p>Fire Panel starts right away, and again each time you sign in. <b>Fire Panel Remote</b> is on your desktop and in the Start menu.</p>
+  <p>Fire Panel starts right away, and again each time you sign in. <b>Fire Panel Remote</b> is on your desktop and in the Start menu. To stop the pictures for a while, turn off every screen under <b>Settings, Screens</b> and press <b>Apply to screen</b>.</p>
 
   <h2 id="where">Choose where it shows</h2>
   <p>Open Fire Panel Remote, press <b>Settings</b>, then <b>Screens</b>. Turn on every screen that should show it, pick a page for each and press <b>Apply to screen</b>. With several monitors, press <b>Which is which? Show the numbers</b> and each one shows its number.</p>
@@ -43,19 +50,19 @@
     <div><h3>Style, Colors, Flames</h3><p>Moving flames, a calm picture, your own photo or a plain color. For a picture or a plain color press <b>Plain</b> under Style. The Flames tab then becomes <b>Background</b>, where you choose it. One click changes all colors, or pick each one.</p></div>
     <div><h3>Boxes</h3><p>Drag a box in the picture to move it, drag a white corner to change its size, or hide it. Under <b>Style</b> you can switch off the borders. With the border thickness at 0 the boxes disappear completely, and only the numbers stay over the fire or your picture.</p></div>
     <div><h3>Readings</h3><p>Choose which numbers each box shows, and which graphics card or drive it follows. In the GPU and CPU boxes on the main page, the upright bar on the left is the temperature and the bar along the bottom is the load.</p></div>
-    <div><h3>Weather</h3><p>Search for your city, and choose °F or °C and a 12 or 24 hour clock. You can also switch the weather off.</p></div>
+    <div><h3>Weather</h3><p>Search for your city, choose °F or °C for the weather, and a 12 or 24 hour clock. The temperatures of your PC have their own choice. You can also switch the weather off.</p></div>
     <div><h3>Picture and Movement</h3><p>Brightness, dimming at night, which way up the picture is, and how fast the flames move.</p></div>
     <div><h3>Saved looks</h3><p>Under More you can keep a look under a name and load it again later.</p></div>
   </div>
 
   <h2 id="update">New versions</h2>
-  <p>Normally once a day, Fire Panel asks this website whether there is a newer version. It is also <a href="privacy.html">counted</a> once a day, without anything about you or your PC. When there is one, it tells you once and you decide. Under <b>Settings, More, New versions</b> you can choose <b>Ask me first</b>, <b>Install it by itself</b> or <b>Don't look</b>. Now and then a version needs its new installer. Then Fire Panel only offers to open the download page.</p>
+  <p>Normally once a day, Fire Panel asks this website whether there is a newer version. It is also <a href="privacy.html">counted</a> once a day, without anything about you or your PC. When there is one, it tells you once and you decide, unless you chose <b>Install it by itself</b>. Under <b>Settings, More, New versions</b> you can choose <b>Ask me first</b>, <b>Install it by itself</b> or <b>Don't look</b>. Now and then a version needs its new installer. Then Fire Panel only offers to open the download page.</p>
   <p>Before Fire Panel updates itself, it checks that the new version really comes from us. If it doesn't run on your PC, Fire Panel puts the old one back.</p>
 
   <h2 id="wrong">When something looks wrong</h2>
   <p>The first three answers are for the tested screen (USB35INCHIPSV2).</p>
   <h3>The USB screen blinked or stopped for a moment</h3>
-  <p>That is a dropout on the USB connection. Fire Panel repairs it by itself, mostly in about a quarter of a second and now and then in about two.</p>
+  <p>That is a short break in the USB connection. Fire Panel repairs it by itself, mostly in about a quarter of a second and now and then in about two.</p>
   <h3>The USB screen stays frozen</h3>
   <p>Wait half a minute. If it is still frozen, open <b>Settings, More</b> and press <b>Restart the USB screen</b>.</p>
   <h3>The USB screen stays dark</h3>

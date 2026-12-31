@@ -1,6 +1,6 @@
-version=0.23.1.0
-news=A better bottom edge for the fire: glowing ground in the colors of the flames instead of a dark strip.
-file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|1801AB883F728933E81CB52FCA8A5AE690A5511FF25267F1F90564A81BCF8F15|572928
-file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|4CF978D6B59EBB4C6473046869FB1CBE6647857A205F564A4C320E6A076DC6E3|803840
-file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|BD5FEA283C70E0CE6CE86CC95CA6F21F973055EB55831320E93CCECCDBE6DCC7|803840
-sign=T/riCfAtVgdgUjjZm8s6RFn5kwDcVPPP53S1eaa2QuUG2d1BXxbz2TURclf6880Edntx2LnMXXCwQm1rmHRB5urxjqEAdstuqU6oCqhfgcy+pFamGooh7PbAx+r1iKvkjlWsqYGXZfID0XqzZuTkDRZvPjCBYpXj+1+1K4mG/+anVORucAoWnQxXY745y8prW0QNWWGxcYwHanRF++EZ5f41YyWum/wKSEZONrMRAZb1Bke6rVonNUrqFQWmq7Enfep52KeqWu2QsQ3UkjO5+HxsnRh04MorN/ojeBKiK9v2cuyxIw8T0hAlPmgd/kJC1oD8SW8wWj/qV/LDGsooRYcZqGKhlnSHZ8HfF2cnxMkoEJp7eFjT1b5jjOe+7cnSw3TZZ3PYxFaLca6ttMZXxTzlndqkUz0VXfPWE2vfeiUK/wr1oukjmoLsEPQif+bCtkx1yju1RGcq39OA6ZYQAs7Aqrvkmg+3DlKdybLvjvzsh3OjIC7uq+QKIwGFw4Ad
+version=0.23.2.0
+news=If one monitor cannot be drawn, only that one is repaired and the others go on. A locked PC no longer counts as a fault. The monitor view stops drawing sooner when a full-screen game opens. Uninstalling cleans up better after an installation that was cut off.
+file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|FDB92BD6C43E7437EB1C224CE655020A45C091B59F478DD1BE884F7774598648|573952
+file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|60395F7B4CEFF46A66F3FC5F4029556738D83BB307F79CD837B772213571EB35|804864
+file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|D2CAE3EBD890DC70DE30C17C58978D3D04BD7248E4014AC0E260C815E91C3534|805888
+sign=lMK01wfBU/3lHaM4HTUC3hvCLTZ01EUTeSWf7HCeH/0l2Yg1KAQI7bwFER1XLQcI5TSENcKDywEbVUgwrcERwB6YH6PihjZYkrkJwzgkl5OG6xqDtOVKLwPfbkAOD4ZsgP8BOKugGRMU2/eHj376UBVlPl7/EQdMmFkyBuaVIvnsBeHRKMePMpvvbDd4emvTyfgF1eDJjyYuB/+kz+vWCzb0fh2mBqUyBsSsbja3+rJgSTyb23DUJ1h4gG6uKFX05jOoWZJFDNIKNvKWcaDlEqWLWZx4uYfaHKlElrzlnhcE1sfXybBpsnB7OCbZ2sJsThgxHInrTyvRMgRDDWhKOTm+jEsnAo5g/nJGz2HHbWB08x4r9/2aQ5ZDRCeHc3oPAWjBtma6Yt3+LrxBJcUs833JdoKuaKs5DfNTqDp4Y2bOXmOkXulw7XVi8HVBppTungzaGl8HESfk4SDfAC5pfrYadrmpisJ0PAVkhwTz71qMi6pfkPgMHAfDJ6/sgpSm

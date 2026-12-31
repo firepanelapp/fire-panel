@@ -32,7 +32,7 @@ $b = & "$src\setup\build-setup.ps1" -Loop "$src\panel-app\fire.loop" -Out "$src\
 $setup = "$web2\Fire-Panel-Setup.exe"; Copy-Item -LiteralPath "$src\Fire Panel Setup.exe" $setup
 foreach ($p in 'PanelApp.exe', 'Fire Panel.exe', 'Fire Panel Remote.exe') { Copy-Item -LiteralPath "$src\panel-app\$p" "$web2\files\$($p.Replace(' ', '-'))" }
 & "$src\setup\sign-update.ps1" -KeyFile $KeyFile -Address "${Site}files/" -From "$src\panel-app" -Out "$web2\offer.txt" -News $News
-$hash = (Get-FileHash -LiteralPath $setup).Hash; $mb = [math]::Ceiling((Get-Item -LiteralPath $setup).Length / 1MB); $v = [Reflection.AssemblyName]::GetAssemblyName($setup).Version.ToString(3)
+$hash = (Get-FileHash -LiteralPath $setup).Hash; $mb = [math]::Round((Get-Item -LiteralPath $setup).Length / 1MB); $v = [Reflection.AssemblyName]::GetAssemblyName($setup).Version.ToString(3)
 Put-Text "$web2\index.html" '<div class="draft">Preview, not public yet. The download comes with the first release.</div>' ''
 foreach ($p in 'guide', 'privacy', 'licenses', 'turzx') { Put-Text "$web2\$p.html" '<div class="draft">Preview, not public yet.</div>' '' }
 Put-Text "$web2\index.html" '<!-- release: what a shared link shows -->' "<link rel=`"canonical`" href=`"$Site`">`n<meta property=`"og:type`" content=`"website`">`n<meta property=`"og:title`" content=`"Fire Panel: your PC&#39;s numbers over a real fire`">`n<meta property=`"og:description`" content=`"Your PC's numbers, over a real fire. Free for Windows 10 and 11.`">`n<meta property=`"og:url`" content=`"$Site`">`n<meta property=`"og:image`" content=`"${Site}img/share.jpg`">`n<meta property=`"og:image:width`" content=`"1200`">`n<meta property=`"og:image:height`" content=`"630`">`n<meta name=`"twitter:card`" content=`"summary_large_image`">"

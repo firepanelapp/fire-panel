@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy - Fire Panel</title>
 <meta name="description" content="What Fire Panel sends over the internet, to whom, and how to switch it off.">
+<link rel="canonical" href="https://firepanelapp.github.io/fire-panel/privacy.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Privacy - Fire Panel">
+<meta property="og:description" content="What Fire Panel sends over the internet, to whom, and how to switch it off.">
+<meta property="og:url" content="https://firepanelapp.github.io/fire-panel/privacy.html">
+<meta property="og:image" content="https://firepanelapp.github.io/fire-panel/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,15 +27,15 @@
   <p>Fire Panel has no account, no ads and no tracking. Your readings stay on your PC. We, the makers, see only totals: how often the installer was downloaded, and how often two tiny files were loaded that tell us roughly how many PCs use Fire Panel. They never tell us who you are, where you are or anything about your PC. We only learn something about your PC if you send us a problem report yourself.</p>
   <p>It never asks for your name, email, passwords or payment details. It does not look through your documents, photos or browser, does not record what you type, and does not use your camera or microphone. The only picture of yours it opens is one you choose yourself. <a href="index.html#safe">More about safety</a></p>
   <p>These things use the internet. As with any connection, the other side can see your internet address.</p>
-  <div class="scroll"><table>
-    <tr><th>What</th><th>Who gets it</th><th>What is sent</th><th>How to stop it</th></tr>
+  <div class="scroll"><table class="asks">
+    <thead><tr><th scope="col">What</th><th scope="col">Who gets it</th><th scope="col">What is sent</th><th scope="col">How to stop it</th></tr></thead><tbody>
     <tr><td>Weather</td><td>Open-Meteo, and in and near the United States also the US National Weather Service</td><td>The place the weather is for, as a position rounded to about a kilometer</td><td>Settings, Weather: turn off &ldquo;Weather from the internet&rdquo; and press Apply to screen. Or choose a bigger city nearby instead of your own place</td></tr>
     <tr><td>City search</td><td>Open-Meteo</td><td>The city name you type</td><td>Don't press &ldquo;Find city&rdquo;. The search is sent at once, without Apply</td></tr>
     <tr><td>Delay (PING)</td><td>1.1.1.1, run by Cloudflare. In an online game, or another program that fills the screen, also the server it is already talking to</td><td>A tiny ping with nothing personal in it, about every two seconds. A game server that does not answer is left alone for about a minute</td><td>Paste %LOCALAPPDATA%\Programs\Fire Panel into the address bar of File Explorer. Open settings.ini there (Windows may show it only as &ldquo;settings&rdquo;), change the line to <b>ping_host=</b> with nothing behind it, and restart the PC. That stops both</td></tr>
     <tr><td>Temperature driver, once while installing</td><td>GitHub, where its maker offers it</td><td>The request for the file, with the version of our installer</td><td>Untick &ldquo;Show the CPU temperature&rdquo; in the installer. If the driver is already on your PC, nothing is loaded</td></tr>
     <tr><td>New versions</td><td>This website, which is hosted by GitHub</td><td>The question what the newest version is, normally once a day, and the new version when you take it</td><td>Settings, More, New versions: choose &ldquo;Don't look&rdquo; and press Apply to screen. After that it only asks when you press &ldquo;Look for a newer one now&rdquo;</td></tr>
     <tr><td>Counting</td><td>GitHub</td><td>The request for one tiny file, once a day for each Windows account. On the first day after an installation it is another file instead, so new installations can be told apart. GitHub counts how often each file is loaded. No name, number or detail of your PC is sent</td><td>Settings, More, New versions: switch off &ldquo;Help count how many PCs use it&rdquo; and press Apply to screen. &ldquo;Don't look&rdquo; stops it too</td></tr>
-  </table></div>
+  </tbody></table></div>
   <h2>Automatic place</h2>
   <p>Unless you pick a city, Fire Panel asks Windows where your PC is, because the weather is for your place. Windows only answers when location is allowed for desktop apps in its own settings. Without an answer there is no weather until you pick a city.</p>
   <h2>Problem reports</h2>

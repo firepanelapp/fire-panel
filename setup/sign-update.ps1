@@ -44,7 +44,7 @@ try {
     $names = 'PanelApp.exe', 'Fire Panel.exe', 'Fire Panel Remote.exe'; $lines = @()
     if ($Page -ne '') { if ($Page -notmatch '^https://') { throw 'The page needs https.' }; if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'Version?' }; $lines += "page=$Page" }
     else {
-        if ($Address -notmatch '^https://.+/$') { throw 'The address needs https and a / at the end.' }
+        if ($Address -cnotmatch '^https://.+/$') { throw 'The address needs https and a / at the end.' }
         # the number comes from the program itself, so the note can never say another one
         $Version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $From 'PanelApp.exe')).Version.ToString()
         foreach ($n in $names) { if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $From $n)).Version.ToString() -ne $Version) { throw "$n has another version." } }

@@ -30,7 +30,7 @@
 <section class="band hero"><canvas id="sparks" aria-hidden="true"></canvas><canvas id="band" width="960" height="180" aria-hidden="true"></canvas><div class="in">
   <div>
     <h1>Your PC's numbers, over a real fire</h1>
-    <p>Temperatures, frame rate, delay, memory, drives and the weather, live on a small USB screen or on any monitor. Free for Windows.</p>
+    <p>Temperatures, frame rate, game delay (ping), memory, drives and the weather, live on a small USB screen or on any monitor. Free for Windows.</p>
     <div class="btns"><a class="btn" href="#get">Get Fire Panel</a><a class="btn quiet" href="#look">Try the looks</a></div>
   </div>
   <div>
@@ -46,7 +46,7 @@
 </div></section>
 
 <section class="band try" id="look"><div class="in">
-  <div><div class="dev"><img id="shot" src="img/main.png" width="480" height="320" alt="Fire Panel, main page, Ember"></div><div class="stand"></div><div class="desk"></div></div>
+  <div><div class="dev"><img id="shot" src="img/main.png" width="480" height="320" alt="Fire Panel, main page, Ember"></div><p class="skip" id="said" role="status"></p><div class="stand"></div><div class="desk"></div></div>
   <div>
     <h2>Six pages, and it looks how you like</h2>
     <p>Pick one. These are real pictures from the program, with example numbers.</p>
@@ -80,7 +80,7 @@
   <div class="two">
     <div><h3>You don't need the USB screen</h3><p>Fire Panel also runs in a window or fills a whole monitor. You can use several at once, each with its own page.</p></div>
     <div><h3>Which screens work</h3><p>Every monitor that Windows shows as a display, whatever the cable: HDMI, DisplayPort, USB-C and so on. The small USB screens are different, because Windows does not see them as monitors and each model needs its own support. One of them is tested, a 3.5 inch screen sold as Turing or TURZX. Four more are <b>experimental</b>: the older 3.5 inch Turing (USB35INCHIPS), the 3.5 inch XuanFang, and the WeAct Display FS with 3.5 and 0.96 inch. We tested these in simulations only, not yet on real screens. To use one, close the program that came with it, open Settings, then Screens in Fire Panel Remote, switch your screen on and press Apply. It keeps the driver it has.</p><p><b>For the tested screen only:</b> many screens look the same, so Setup tells you whether yours is this one before anything is changed. If it is, it is ticked, and Setup gives it a driver that Windows already has (WinUSB). The program that came with the screen then stops working with it. Untick it to leave the screen as it is.</p></div>
-    <div><h3>Games and anti-cheat</h3><p>Frame rate comes from Windows' own event tracing, not from inside the game. The processor's temperature needs a separate signed driver, PawnIO, which you can leave out. Some strict anti-cheat programs block such drivers, and nobody can promise how every one of them behaves.</p></div>
+    <div><h3>Games and anti-cheat</h3><p>Fire Panel gets the frame rate from Windows itself, without going inside the game. The processor's temperature needs a separate signed driver, PawnIO, which you can leave out. Some strict anti-cheat programs block drivers like this, and nobody can promise how every one of them behaves.</p></div>
     <div><h3>It is a beta</h3><p>It is still new. It has been tested heavily in simulations, but only a little on real PCs so far, so you may run into small problems on yours. After several minutes of very heavy work the USB screen can freeze for a moment, now and then for about two seconds, and then goes on by itself.</p></div>
   </div>
 </div></section>
@@ -102,7 +102,8 @@
   <details><summary>Why does the frame rate say Hz on the desktop?</summary><p>Outside a game it shows how often your monitor draws. Inside a game the box changes to FPS.</p></details>
   <details><summary>Does it slow my games down?</summary><p>It is made to stay out of the way: in games the flames use less of the USB port and the program keeps to the background. We have not measured it on many PCs yet.</p></details>
   <details><summary>A number shows two dashes. Is something broken?</summary><p>Usually not. Two dashes mean that Windows gives no such reading right now. Fire Panel never shows a made-up number.</p></details>
-  <details><summary>What if it doesn't work on my PC?</summary><p>Fire Panel leaves out a part that keeps failing and goes on without it. If that is not enough, <a href="guide.html#report">make a problem report</a>. When a fix is ready, Fire Panel tells you and asks before it installs anything.</p></details>
+  <details><summary>What if it doesn't work on my PC?</summary><p>Fire Panel leaves out a part that keeps failing and goes on without it. If that is not enough, <a href="guide.html#report">make a problem report</a>. When a fix is ready, Fire Panel tells you and waits for your yes, unless you chose &ldquo;Install it by itself&rdquo; in the settings.</p></details>
+  <details><summary>Do I need the internet?</summary><p>Only for the download. After that Fire Panel also works offline. You then see no weather and no ping, and it cannot look for new versions.</p></details>
   <details><summary>How do I know whether my USB screen fits?</summary><p><a href="turzx.html">More about the 3.5 inch Turing / TURZX screen</a>. Setup finds the tested screen and tells you before it changes anything. To check without Setup, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property. For the tested screen that line is exactly <b>USB\<wbr>VID_1A86&amp;PID_5722\<wbr>USB35INCHIPSV2</b>. If yours is one of the experimental ones, Fire Panel Remote shows it by name under Settings, Screens. If it is not supported yet, <a href="https://github.com/firepanelapp/fire-panel/issues">tell us the model</a>. The name is enough, please leave out the serial number.</p></details>
   <details><summary>How do I get rid of it?</summary><p>Open Windows Settings, Apps, Installed apps (Apps &amp; features in Windows 10), Fire Panel, Uninstall. Keep the USB screen plugged in, so it can get its old driver back. <a href="guide.html#remove">What may stay on your PC</a></p></details>
 </div></section>
@@ -112,13 +113,13 @@
     <h2>Download</h2>
     <p>One file with everything inside. Only the optional driver for the processor's temperature is loaded from its maker. Windows asks for permission once. Without it Fire Panel still works in a window or on a monitor, but not on the USB screen, and without the processor's temperature, the frame rate and the delay in games.</p>
     
-    <a class="btn" href="https://github.com/firepanelapp/fire-panel/releases/download/v0.23.1/Fire-Panel-Setup.exe">Download beta 0.23.1</a>
+    <a class="btn" href="https://github.com/firepanelapp/fire-panel/releases/download/v0.23.2/Fire-Panel-Setup.exe">Download beta 0.23.2</a>
     <p class="small">The installer has no paid signature yet, so Windows may warn you that it does not know it.</p>
-<p class="small sum">SHA-256 of the file: 0AFD03BA537F96CC4F82382AA171652BC3EC858AEF9DE49562372E4439DD1524</p>
+<p class="small sum">SHA-256 of the file: 7813EFB5A6BC6CE514E17A3EA37A8A2FAF5614191C4AD8D9D92253506562DF1E</p>
   </div>
   <dl>
     <dt>Windows</dt><dd>10 or 11, 64-bit</dd>
-    <dt>Size</dt><dd>About 7 MB</dd>
+    <dt>Size</dt><dd>About 6 MB</dd>
     <dt>Price</dt><dd>Free</dd>
     <dt>Screen</dt><dd>Any monitor, or the 3.5 inch USB screen</dd>
     <dt>Internet</dt><dd>For weather, delay, new versions, a daily count of how many PCs use it, and the optional driver, see <a href="privacy.html">Privacy</a></dd>
@@ -136,7 +137,7 @@
 <script>{
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, wide=innerWidth>=760;
 const $=id=>document.getElementById(id), shot=$('shot'), groups=[];
-const fill=(id,list,word)=>{const box=$(id);groups.push(box);for(const [name,file] of list){const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed','false');b.onclick=()=>{shot.src='img/'+file+'.png';shot.alt='Fire Panel, '+word+' '+name;for(const g of groups)for(const o of g.children)o.setAttribute('aria-pressed',o===b)};box.append(b)}};
+const fill=(id,list,word)=>{const box=$(id);groups.push(box);for(const [name,file] of list){const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed','false');b.onclick=()=>{shot.src='img/'+file+'.png';shot.alt='Fire Panel, '+word+' '+name;$('said').textContent='Now showing '+word+' '+name;for(const g of groups)for(const o of g.children)o.setAttribute('aria-pressed',o===b)};box.append(b)}};
 fill('pages',[['Main','main'],['CPU','processor'],['GPU','graphics'],['Drives','drives'],['Memory','memory'],['This PC','thispc']],'page');
 fill('themes',[['Ember','main'],['Ice','theme-ice'],['Forest','theme-forest'],['Violet','theme-violet'],['Rose','theme-rose'],['Silver','theme-silver']],'main page, color');
 fill('scenes',[['Aurora','scene-aurora'],['Mountains','scene-mountains'],['Sunset sea','scene-sea'],['Nebula','scene-nebula'],['Silk','scene-silk'],['City lights','scene-lights'],['Night city','scene-city'],['Misty forest','scene-forest']],'main page, picture');
@@ -155,7 +156,8 @@ const glow=Array.from({length:35},(_,i)=>fresh({age:Math.random(),span:(11.1+2.4
 const embers=t=>{const d=Math.min(.1,(t-then)/1000);then=t;lc.clearRect(0,0,480,320);glow.forEach((e,i)=>{e.age+=d/e.span;if(e.age>=1){e.age=0;fresh(e,i)}const a=e.age,x=e.x+12*Math.sin(7*a+e.p)+5*Math.sin(14*a+e.q)+7*Math.sin(t/1136),y=e.from+(e.to-e.from)*a*(1.16-.16*a)+2*Math.sin(12*a+e.p),s=Math.max(1.4,Math.min(2.5,(1+.97*e.r*(e.big?1:1-.23*a))*1.25))/7;
   e.f=(e.f||0)+(Math.min(at(x,y),at(x,y+4))-(e.f||0))*Math.min(1,d*9);lc.globalAlpha=e.f*Math.min(1,(.85+.3*e.r)*ease((a-.02)*18)*(e.big?ease((.99-a)*20):ease((.97-a)*2.6))*(.9+.1*Math.sin(t/156+e.p)));lc.drawImage(dot,x-15.5*s,y-13*s,32*s,52*s)});lc.globalAlpha=1;c.globalCompositeOperation='lighten';c.drawImage(layer,0,0);c.globalCompositeOperation='source-over'};
 base.onload=()=>{c.drawImage(base,0,0);if(calm)return;free.src='data:image/png;base64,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';strip.src='img/flames.jpg'};
-strip.onload=()=>{const go=t=>{const n=Math.floor(t/50)%80;if(n!==last){last=n;c.drawImage(base,0,0);draw(n);if(map)embers(t)}requestAnimationFrame(go)};requestAnimationFrame(go)};
+let near=true;new IntersectionObserver(e=>near=e[0].isIntersecting).observe($('live'));
+strip.onload=()=>{const go=t=>{const n=Math.floor(t/50)%80;if(near&&n!==last){last=n;c.drawImage(base,0,0);draw(n);if(map)embers(t)}requestAnimationFrame(go)};requestAnimationFrame(go)};
 base.src=calm?'img/main.png':'img/base.png';
 const bc=$('band').getContext('2d'), film=new Image(); let seen=true, was=-1;
 new IntersectionObserver(e=>seen=e[0].isIntersecting).observe($('band').parentNode);
