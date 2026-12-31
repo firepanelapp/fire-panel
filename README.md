@@ -6,7 +6,17 @@
 
 Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, the model that Windows lists as USB\VID_1A86&PID_5722\USB35INCHIPSV2; other screens share the first two numbers), in a window or on any monitor that Windows shows as a display, whatever the cable. Four more small USB screens are experimental and not yet tried on real ones: the older 3.5 inch Turing (USB35INCHIPS), the 3.5 inch XuanFang, and WeAct 3.5 and 0.96 inch. For Windows 10 and 11, 64-bit. Free, no account, no ads, no tracking.
 
-It is a beta: so far it has run on one real PC, plus simulated ones in its automatic checks.
+It is a beta. It is still new, with limited testing on real PCs so far.
+
+## Safe and stable
+
+- **Nothing personal:** no account, and it never asks for your name, email, passwords or payment details. It does not look through your documents, photos or browser, and does not record what you type.
+- **You decide what goes online:** a few small requests, such as the weather and the check for a new version. Each can be switched off, see [Privacy](https://firepanelapp.github.io/fire-panel/privacy.html).
+- **Gentle on the PC:** it reads temperatures and speeds. It does not overclock or change fans, voltages or game settings.
+- **Checked updates:** every update is signed, and a file that was changed is refused.
+- **Stable:** built to run steadily all day. If the USB screen drops out, it brings it back by itself.
+
+No honest program can promise perfect safety. The driver change for the USB screen and the driver for the processor's temperature go deeper into Windows, and you can untick either one in Setup.
 
 ![Fire Panel Remote: the picture of the screen on the left, the settings on the right](docs/img/remote.jpg)
 
