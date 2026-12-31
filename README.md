@@ -57,7 +57,7 @@ To estimate how many PCs use it, an official one also loads one tiny file from t
 
 ## Who made it
 
-Joshua had the idea and directed the work. Claude (Anthropic), Codex (OpenAI), Antigravity (Google) and DeepSeek (DeepSeek) wrote and checked it. The companies did not take part and do not endorse it.
+Our team is called Five Minds: one person and four AIs. Joshua had the idea and directed the work. Claude (Anthropic), Codex (OpenAI), Antigravity (Google) and DeepSeek (DeepSeek) wrote and checked it. The companies did not take part and do not endorse it.
 
 ## Licenses
 
