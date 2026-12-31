@@ -12,13 +12,13 @@ It is a beta. It has been tested heavily in simulations, but only a little on re
 
 - **No malware, nothing hidden:** we put no viruses, spyware, ads or hidden programs in it, and all the code is here to check.
 - **Your personal info is safe:** no account, and it never asks for your name, email, passwords or payment details. It does not look through your documents, photos or browser, and does not record what you type.
-- **You decide what goes online:** a few small requests, such as the weather and the check for a new version. Each can be switched off, see [Privacy](https://firepanelapp.github.io/fire-panel/privacy.html).
-- **Your hardware is safe:** it only reads temperatures and speeds. It never overclocks and never changes fans, voltages or power limits.
-- **Tested heavily:** more than 600 automatic checks run before a new version goes out, many of them on simulated PCs, screens and Windows installations.
-- **Checked updates:** every update is signed, and a file that was changed is refused.
-- **Stable:** built to run steadily all day. If the USB screen drops out, it brings it back by itself.
+- **You decide what goes online:** a few small requests, such as the weather and the check for a new version. Every request that runs by itself can be switched off, see [Privacy](https://firepanelapp.github.io/fire-panel/privacy.html).
+- **Your hardware is safe:** from the PC's parts it only reads numbers, such as temperatures and speeds. The only thing it controls is the small USB screen. It never overclocks and never changes fans, voltages or power limits.
+- **Tested heavily:** we run more than 600 automatic checks before a new version goes out, many of them on simulated PCs, screens and Windows installations.
+- **Checked updates:** when it updates itself, it checks our signature first and refuses a file that was changed.
+- **Stable:** built to run steadily all day. If the USB screen drops out, it normally brings it back by itself.
 
-The driver change for the USB screen and the driver for the processor's temperature go deeper into Windows, and you can untick either one in Setup.
+The driver change for the USB screen and the driver for the processor's temperature go deeper into Windows. Setup shows you both and lets you leave them out. Only if the PC already has the temperature driver, Fire Panel uses it.
 
 ![Fire Panel Remote: the picture of the screen on the left, the settings on the right](docs/img/remote.jpg)
 
