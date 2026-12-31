@@ -53,23 +53,23 @@ namespace PanelApp
     // Where Fire Panel shows, and which page. Kept in screens.ini, apart from the look, because it belongs to this PC only.
     public sealed class Screens
     {
-        public const string FileName = "screens.ini"; public readonly HashSet<string> On = new HashSet<string>(); public bool Window, UsbOff; readonly Dictionary<string, int> pages = new Dictionary<string, int>(); public Rectangle Place = new Rectangle(120, 120, 960, 640);
-        public bool Any { get { return Window || On.Count > 0; } }
+        public const string FileName = "screens.ini"; public readonly HashSet<string> On = new HashSet<string>(); public bool Window, UsbOff; public readonly Dictionary<string, int> Small = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); /* small USB screens of other makers, and how far each is turned */ readonly Dictionary<string, int> pages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); public Rectangle Place = new Rectangle(120, 120, 960, 640);
+        public bool Any { get { return Window || On.Count > 0 || Small.Count > 0; } }
         // The page of one monitor, or of the window (WindowId). -1: the same page as the USB screen.
         public const string WindowId = "window"; public int PageOf(string id) { int p; return pages.TryGetValue(id, out p) ? p : -1; } public void Page(string id, int p) { if (p >= 0 && p < Face.Pages) pages[id] = p; else pages.Remove(id); }
         public Screens Copy() { return Read(Text()); } public bool Same(Screens o) { var a = Copy(); a.Place = o.Place; return a.Text() == o.Text(); }
         // What was changed in a draft goes into what the file says now. Whatever else changed there meanwhile stays.
-        public static Screens Merge(Screens was, Screens want, Screens now) { var z = now.Copy(); if (want.Window != was.Window) z.Window = want.Window; if (want.UsbOff != was.UsbOff) z.UsbOff = want.UsbOff; foreach (string id in want.On.Except(was.On)) z.On.Add(id); foreach (string id in was.On.Except(want.On)) z.On.Remove(id); foreach (string id in was.pages.Keys.Union(want.pages.Keys).ToList()) if (want.PageOf(id) != was.PageOf(id)) z.Page(id, want.PageOf(id)); return z; }
+        public static Screens Merge(Screens was, Screens want, Screens now) { var z = now.Copy(); if (want.Window != was.Window) z.Window = want.Window; if (want.UsbOff != was.UsbOff) z.UsbOff = want.UsbOff; foreach (string id in want.On.Except(was.On)) z.On.Add(id); foreach (string id in was.On.Except(want.On)) z.On.Remove(id); foreach (var s in want.Small) { int had; if (!was.Small.TryGetValue(s.Key, out had) || had != s.Value) z.Small[s.Key] = s.Value; } foreach (string id in was.Small.Keys.Where(x => !want.Small.ContainsKey(x)).ToList()) z.Small.Remove(id); foreach (string id in was.pages.Keys.Union(want.pages.Keys).ToList()) if (want.PageOf(id) != was.PageOf(id)) z.Page(id, want.PageOf(id)); return z; }
         // Every one has a page of its own, so none of them follows the remote.
-        public bool AllOwn { get { return Any && (!Window || PageOf(WindowId) >= 0) && On.All(id => PageOf(id) >= 0); } }
+        public bool AllOwn { get { return Any && (!Window || PageOf(WindowId) >= 0) && On.All(id => PageOf(id) >= 0) && Small.Keys.All(id => PageOf(id) >= 0); } }
         public static Screens Load(string home) { return TryLoad(home) ?? new Screens(); }
         // Null: the file is there, but something holds it. That is not the same as "show nothing".
         public static Screens TryLoad(string home) { try { string f = Path.Combine(home, FileName); return Stamina.There(f) ? Read(Look.Take_(f)) : new Screens(); } catch (FileNotFoundException) { return new Screens(); } catch (Exception) { return null; } }
         public static Screens Read(string text)
         {
-            var s = new Screens(); foreach (var line in text.Split('\n')) { var l = line.Trim(); if (l.StartsWith("monitor=") && l.Length > 8 && l.Length < 400) s.On.Add(l.Substring(8)); else if (l == "window=1") s.Window = true; else if (l == "usb=0") s.UsbOff = true; else if (l.StartsWith("page=")) { int cut = l.IndexOf((char)124), p; if (cut > 5 && cut < l.Length - 1 && l.Length < 420 && int.TryParse(l.Substring(5, cut - 5), out p)) s.Page(l.Substring(cut + 1), p); } else if (l.StartsWith("place=")) { var p = l.Substring(6).Split(','); var n = new int[4]; bool ok = p.Length == 4; for (int i = 0; ok && i < 4; i++) ok = int.TryParse(p[i], out n[i]) && Math.Abs((long)n[i]) < 30000; if (ok && n[2] >= 160 && n[3] >= 120) s.Place = new Rectangle(n[0], n[1], n[2], n[3]); } } return s;
+            var s = new Screens(); foreach (var line in text.Split('\n')) { var l = line.Trim(); if (l.StartsWith("monitor=") && l.Length > 8 && l.Length < 400) s.On.Add(l.Substring(8)); else if (l.StartsWith("small=")) { int cut = l.IndexOf((char)124), turn; string known = cut > 6 && l.Length < 200 ? SmallScreens.Known(l.Substring(cut + 1)) : null; if (known != null && int.TryParse(l.Substring(6, cut - 6), out turn) && turn >= 0 && turn < 360 && turn % 90 == 0) s.Small[known] = turn; } else if (l == "window=1") s.Window = true; else if (l == "usb=0") s.UsbOff = true; else if (l.StartsWith("page=")) { int cut = l.IndexOf((char)124), p; if (cut > 5 && cut < l.Length - 1 && l.Length < 420 && int.TryParse(l.Substring(5, cut - 5), out p)) s.Page(l.Substring(cut + 1), p); } else if (l.StartsWith("place=")) { var p = l.Substring(6).Split(','); var n = new int[4]; bool ok = p.Length == 4; for (int i = 0; ok && i < 4; i++) ok = int.TryParse(p[i], out n[i]) && Math.Abs((long)n[i]) < 30000; if (ok && n[2] >= 160 && n[3] >= 120) s.Place = new Rectangle(n[0], n[1], n[2], n[3]); } } return s;
         }
-        public string Text() { var b = new StringBuilder("# Where Fire Panel shows, and which page. Written by the settings.\r\n"); if (UsbOff) b.Append("usb=0\r\n"); foreach (var m in On.OrderBy(x => x, StringComparer.Ordinal)) b.Append("monitor=" + m + "\r\n"); if (Window) b.Append("window=1\r\n"); foreach (var p in pages.OrderBy(x => x.Key, StringComparer.Ordinal)) b.Append("page=" + p.Value + "|" + p.Key + "\r\n"); b.Append("place=" + Place.X + "," + Place.Y + "," + Place.Width + "," + Place.Height + "\r\n"); return b.ToString(); }
+        public string Text() { var b = new StringBuilder("# Where Fire Panel shows, and which page. Written by the settings.\r\n"); if (UsbOff) b.Append("usb=0\r\n"); foreach (var m in On.OrderBy(x => x, StringComparer.Ordinal)) b.Append("monitor=" + m + "\r\n"); foreach (var m in Small.OrderBy(x => x.Key, StringComparer.Ordinal)) b.Append("small=" + m.Value + "|" + m.Key + "\r\n"); if (Window) b.Append("window=1\r\n"); foreach (var p in pages.OrderBy(x => x.Key, StringComparer.Ordinal)) b.Append("page=" + p.Value + "|" + p.Key + "\r\n"); b.Append("place=" + Place.X + "," + Place.Y + "," + Place.Width + "," + Place.Height + "\r\n"); return b.ToString(); }
         public void Save(string home) { Look.Put(Path.Combine(home, FileName), Text()); }
 
         // Starts the program that shows it, now and at every sign-in, or takes it out of the sign-in list again.
@@ -188,16 +188,25 @@ namespace PanelApp
             Checkup.Look(home, new Facts { Run = age.ElapsedMilliseconds, Rests = true, WallOn = true, WallOnly = true, Plugged = 2, Load = r.CpuLoad.HasValue, CpuTemp = r.CpuTemp.HasValue, Cards = r.Cards.Count, Answers = (Steady.Now - Sensors.HelperAt).TotalSeconds < 60 }, Say);
         }
         public WallForm[] Forms { get { lock (gate) return forms.ToArray(); } }
+        // Small USB screens of other makers. Each stays as it is while monitors come and go.
+        readonly List<SmallView> small = new List<SmallView>(); SmallView[] Smalls { get { lock (gate) return small.ToArray(); } }
+        readonly List<SmallView> parting = new List<SmallView>();      // told to leave, but their port may still be open
+        void Little()
+        {
+            var want = over ? new Dictionary<string, int>() : screens.Small; foreach (var v in Smalls) { int turn; if (want.TryGetValue(v.Key, out turn) && turn == v.Turn) continue; lock (gate) small.Remove(v); v.Leave(); parting.Add(v); }
+            foreach (var v in parting.ToArray()) if (v.Ended) parting.Remove(v); else v.Hurry();
+            foreach (var s in want.OrderBy(x => x.Key, StringComparer.Ordinal).Take(4)) if (Smalls.Concat(parting).All(v => !string.Equals(v.Key, s.Key, StringComparison.OrdinalIgnoreCase))) { var v = new SmallView(s.Key, s.Value, Say).Start(); lock (gate) small.Add(v); }
+        }
 
         // Once a second: were the settings changed, or a monitor plugged in or pulled out?
         void Check()
         {
-            Keep(); try { string f = Path.Combine(home, Screens.FileName); var t = File.Exists(f) ? File.GetLastWriteTimeUtc(f) : DateTime.MinValue; if (t != seen) { var z = Screens.TryLoad(home); if (z != null) { foreach (var w in late) w(z); seen = t; screens = z; known = true; } } } catch (Exception) { } if (!known) return; if (!screens.Any && late.Count == 0 /* else it is closed, but not written down yet */) { if (closed && !Trial) Screens.Run(false); Quit(); return; }
+            Keep(); try { string f = Path.Combine(home, Screens.FileName); var t = File.Exists(f) ? File.GetLastWriteTimeUtc(f) : DateTime.MinValue; if (t != seen) { var z = Screens.TryLoad(home); if (z != null) { foreach (var w in late) w(z); seen = t; screens = z; known = true; } } } catch (Exception) { } if (!known) return; if (!screens.Any && late.Count == 0 /* else it is closed, but not written down yet */) { if (closed && !Trial) Screens.Run(false); Quit(); return; } if (!Trial) Little();
             var all = Displays.All(); var want = all.Where(d => screens.On.Contains(d.Id)).ToList(); string now = string.Join("|", want.Select(d => d.Id + d.Area)) + (screens.Window ? "|window" : "") + (all.Count == 1); if (now == layout) return; layout = now; foreach (var f in Forms) if (f.Where == null && screens.Window && f.WindowState == FormWindowState.Normal && f.Bounds != screens.Place) Moved(f.Bounds);      // it is made anew below, where it was moved to
             WallForm[] old; lock (gate) { old = forms.ToArray(); forms.Clear(); } foreach (var f in old) { f.Hide(); f.Free(); f.Dispose(); }
             var made = want.Select(d => new WallForm(this, d, all.Count == 1, d.Area)).ToList(); if (screens.Window) made.Add(new WallForm(this, null, false, screens.Place)); foreach (var f in made) f.Show(); lock (gate) forms.AddRange(made);
         }
-        public void Quit() { over = true; timer.Stop(); for (int i = 0; i < 8 && late.Count > 0; i++) { Thread.Sleep(250); Keep(); } foreach (var f in Forms) f.Hide(); if (painter.IsAlive) painter.Join(3000); ExitThread(); }
+        public void Quit() { over = true; timer.Stop(); for (int i = 0; i < 8 && late.Count > 0; i++) { Thread.Sleep(250); Keep(); } foreach (var f in Forms) f.Hide(); if (painter.IsAlive) painter.Join(3000); Little(); for (int i = 0; i < 70 && parting.Count > 0; i++) { Thread.Sleep(50); Little(); } ExitThread(); }
         public bool Over { get { return over; } }
         // The settings may have written the file a moment ago, so each change goes into what is there now. While something holds the file it waits, and is tried again every second.
         bool closed; readonly List<Action<Screens>> late = new List<Action<Screens>>(); void Change(Action<Screens> what) { late.Add(what); Keep(); }
@@ -209,7 +218,7 @@ namespace PanelApp
         }
         string PageFile { get { return Path.Combine(home, "page.txt"); } }
         // Turning the page here gives this one screen its own page. The USB screen and the others stay as they are. When this is all there is, it turns the common page, so the remote goes on working for it.
-        public void Turn(WallForm f, int by) { int now = screens.PageOf(f.Key); if (now < 0) now = RemoteLink.Load(PageFile); int to = (now + by + Face.Pages) % Face.Pages; string id = f.Key; bool only = Forms.Length == 1 && !Sending; if (only) RemoteLink.Save(PageFile, to); Change(z => z.Page(id, only ? -1 : to)); }
+        public void Turn(WallForm f, int by) { int now = screens.PageOf(f.Key); if (now < 0) now = RemoteLink.Load(PageFile); int to = (now + by + Face.Pages) % Face.Pages; string id = f.Key; bool only = Forms.Length == 1 && Smalls.Length == 0 && !Sending; if (only) RemoteLink.Save(PageFile, to); Change(z => z.Page(id, only ? -1 : to)); }
         public void Settings() { if (!Trial) try { Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = false }); } catch (Exception) { } }
 
         void Paint()
@@ -221,7 +230,7 @@ namespace PanelApp
                     {
                         long ms = clock.ElapsedMilliseconds; if (moving.Still(ms)) Interlocked.Exchange(ref painted, Stopwatch.GetTimestamp());
                         // The only monitor it shows on was unplugged. Until it is back there is nothing to read and nothing to draw.
-                        var all = Forms; if (all.Length == 0) moving.Went(true, ms); if (all.Length > 0) shownAt = ms; else if (feed == null || ms - shownAt > 10000)
+                        var all = Forms; var little = Smalls; bool lit = little.Any(x => x.Ready); if (all.Length == 0) moving.Went(true, ms); if (all.Length > 0 || lit) shownAt = ms; else if (feed == null || ms - shownAt > 10000)
                         {
                             if (feed != null) { readings = null; feed.Dispose(); feed = null; } if (reads != null) { reads.Dispose(); reads = null; } if (fine) { fine = false; timeEndPeriod(1); } if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall); Thread.Sleep(500); continue;
                         }
@@ -229,7 +238,7 @@ namespace PanelApp
                         {
                             if (feed == null && !Trial) reads = new Mutex(false, Games.WallReads); if (feed == null) readings = feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000);
                             if (ms >= nextSlow) { nextSlow = ms + 300; page = RemoteLink.Load(PageFile); var l = watch.Next(); if (l != null) look = l; game = Games.On(); if (look.Is("flames") && !asked) { asked = true; ThreadPool.QueueUserWorkItem(delegate { try { fire = FireLoop.Load(Path.Combine(home, "fire.loop")) ?? FireLoop.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fire.loop")); } catch (Exception) { } }); } }
-                            var where = screens; bool drew = false, failed = false; foreach (var f in all) { int own = where.PageOf(f.Key), did = f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); drew |= did > 0; failed |= did < 0; } if (drew || failed) moving.Went(!failed, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
+                            var where = screens; bool drew = false, failed = false; foreach (var f in all) { int own = where.PageOf(f.Key), did = f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); drew |= did > 0; failed |= did < 0; } foreach (var v in little) { int own = where.PageOf(v.Key); v.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } if (drew || failed) moving.Went(!failed, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
                         }
                         catch (Exception e) { moving.Went(false, ms); if (Trial) File.AppendAllText(Path.Combine(home, "wall-trouble.txt"), e + "\r\n"); Thread.Sleep(500); }
                         bool want = look.Is("flames") && !game; if (want != fine) { fine = want; if (fine) timeBeginPeriod(1); else timeEndPeriod(1); }      // even steps, only while flames move outside games

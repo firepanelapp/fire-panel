@@ -76,6 +76,8 @@ source/panel-app/remote.ico
 source/panel-app/Rims.cs
 source/panel-app/Sensors.cs
 source/panel-app/Sitter.cs
+source/panel-app/SmallScreens.cs
+source/panel-app/SmallTest.cs
 source/panel-app/Sparks.cs
 source/panel-app/Stamina.cs
 source/panel-app/Stats.cs

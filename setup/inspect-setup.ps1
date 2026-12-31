@@ -4,7 +4,7 @@ Push-Location (Split-Path $PSScriptRoot)      # the setup lies beside the source
 try {
  $exe=(Resolve-Path 'Fire Panel Setup.exe').Path
  $asm=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe))
- if($asm.GetName().Version.ToString() -ne '0.21.1.0'){throw 'Setup version'}
+ if($asm.GetName().Version.ToString() -ne '0.22.0.0'){throw 'Setup version'}
  # Setup gets admin rights while it lies in Downloads: system files may only come from Windows' own folder
  $paths=@($asm.GetCustomAttributes([Runtime.InteropServices.DefaultDllImportSearchPathsAttribute],$false)); if($paths.Count -ne 1 -or $paths[0].Paths -ne 'System32'){throw 'Planted system files would be possible'}
  $zip=[IO.Compression.ZipArchive]::new($asm.GetManifestResourceStream('payload.zip'),[IO.Compression.ZipArchiveMode]::Read)

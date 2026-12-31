@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.21.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.22.0.0")]
 
 namespace PanelApp
 {
@@ -369,7 +369,7 @@ namespace PanelApp
         // Whether the program that gives this sign of life lies in this folder. Another Fire Panel in another folder is never touched for an update of this one.
         static bool Ours(string sign, string home) { Alive.Sign s; if (!Alive.Read(sign, out s)) return false; try { using (var p = Process.GetProcessById(s.Id)) return Path.GetDirectoryName(p.MainModule.FileName).Equals(home, StringComparison.OrdinalIgnoreCase); } catch (Exception) { return false; } }
         // Somebody who closes the window during an update means it. That is no fault of the new version.
-        static bool Wanted(string home) { try { foreach (string l in Stamina.Lines(Path.Combine(home, "screens.ini"))) if (l.Trim() == "window=1" || l.StartsWith("monitor=")) return true; return false; } catch (Exception) { return true; } }
+        static bool Wanted(string home) { try { foreach (string l in Stamina.Lines(Path.Combine(home, "screens.ini"))) if (l.Trim() == "window=1" || l.StartsWith("monitor=") || l.StartsWith("small=")) return true; return false; } catch (Exception) { return true; } }
         // Everything that shows Fire Panel is stopped, started and watched together: the USB screen, and the windows and monitors.
         static int Renew(string home, string asked, Func<string, Action<string>, Func<bool>, Action, Func<bool>, bool> act)
         {

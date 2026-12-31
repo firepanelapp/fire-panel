@@ -218,7 +218,7 @@ namespace PanelApp
             {
                 int i = l.IndexOf((char)61); string k = i > 0 ? l.Substring(0, i).Trim() : "", v = i > 0 ? l.Substring(i + 1).Trim() : "";
                 if (file == Look.FileName && v != "" && (k.StartsWith("name.") || k == "picture" && v[0] != (char)64)) { yield return k + "=(own)"; continue; }
-                if (file == "screens.ini" && (k == "monitor" || k == "page")) { int cut = k == "page" ? v.IndexOf((char)124) + 1 : 0; string id = v.Substring(cut); if (id != "window") { if (!seen.Contains(id)) seen.Add(id); id = "monitor " + (seen.IndexOf(id) + 1); } yield return k + "=" + v.Substring(0, cut) + id; continue; }
+                if (file == "screens.ini" && (k == "monitor" || k == "page" || k == "small")) { int cut = k != "monitor" ? v.IndexOf((char)124) + 1 : 0; string id = v.Substring(cut); if (id != "window") { if (!seen.Contains(id)) seen.Add(id); id = "monitor " + (seen.IndexOf(id) + 1); } yield return k + "=" + v.Substring(0, cut) + id; continue; }
                 yield return l;
             }
         }

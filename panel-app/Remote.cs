@@ -15,7 +15,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel Remote")]
-[assembly: System.Reflection.AssemblyVersion("0.21.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.22.0.0")]
 
 namespace PanelApp
 {
@@ -198,7 +198,7 @@ namespace PanelApp
             if (a.Length == 1 && a[0] == "--window-on") { Screens z = null; for (int i = 0; i < 20 && (z = Screens.TryLoad(AppDomain.CurrentDomain.BaseDirectory)) == null; i++) Thread.Sleep(250); if (z == null) return 1; z.Window = true; z.Save(AppDomain.CurrentDomain.BaseDirectory); Screens.Run(true); return 0; }
             if (a.Length == 1 && a[0] == "--offer") { SetProcessDPIAware(); Application.EnableVisualStyles(); return RemoteForm.Offering(AppDomain.CurrentDomain.BaseDirectory); }
             bool sharp = false; if (a.Length > 0 && (a[0] == "--wall" || a[0] == "--walltry")) try { sharp = SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { } if (!sharp) SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-            if (a.Length == 4 && a[0] == "--check") return Check(a[1], a[2], a[3]); if (a.Length >= 3 && a[0] == "--tour") return RemoteForm.Tour(a[1], a[2], a.Length > 3 ? a[3] : "");
+            if (a.Length >= 2 && a[0] == "--smalltest") return SmallTest.Run(a[1], a.Length > 2 ? a[2] : ""); if (a.Length == 4 && a[0] == "--check") return Check(a[1], a[2], a[3]); if (a.Length >= 3 && a[0] == "--tour") return RemoteForm.Tour(a[1], a[2], a.Length > 3 ? a[3] : "");
             string home = AppDomain.CurrentDomain.BaseDirectory; if (a.Length >= 1 && a[0].StartsWith("--wall"))
             {
                 var set = RemoteForm.Settings(); string where = a.Length > 1 ? a[1] : home; Pictures.Home = a[0] == "--wallshot" && a.Length > 4 ? a[4] : where; Sensors.PlaceFile = Path.Combine(where, Places.FileName); var usual = new Look(set); string v; string net = set.TryGetValue("network", out v) ? v : "";

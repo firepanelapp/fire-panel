@@ -37,8 +37,10 @@
   </ul>
 
   <h2>Does it fit my screen?</h2>
-  <p>Fire Panel runs on every monitor that Windows shows as a display, whatever the cable. Small USB screens like this one are not monitors for Windows, so each model needs its own support. One model works so far, and more are planned: the 3.5 inch screen that has <b>USB35INCHIPSV2</b> in its device path. Many screens look the same and are different inside. Setup tells you before anything is changed. To check it yourself, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property.</p>
-  <p>If yours is another model, or you use a Mac or Linux, look at <a href="https://github.com/mathoudebine/turing-smart-screen-python">turing-smart-screen-python</a>. It is free too and knows many more screens. Fire Panel can still run in a window or on any monitor.</p>
+  <p>Fire Panel runs on every monitor that Windows shows as a display, whatever the cable. Small USB screens like this one are not monitors for Windows, so each model needs its own support.</p>
+  <p>One model is tested: the 3.5 inch screen whose device instance path is exactly <b>USB\<wbr>VID_1A86&amp;PID_5722\<wbr>USB35INCHIPSV2</b>. Four more are <b>experimental</b>: the older 3.5 inch Turing (USB35INCHIPS), the 3.5 inch XuanFang, and the WeAct Display FS with 3.5 and 0.96 inch. We tested these in simulations only, not yet on real screens. To use one, close the program that came with it, open Settings, then Screens in Fire Panel Remote, switch your screen on and press Apply. It keeps the driver it has.</p>
+  <p>Many screens look the same and are different inside. Setup finds the tested one and tells you before anything is changed. To check it yourself, plug the screen in, open Windows Device Manager and look under Ports (COM &amp; LPT) or Universal Serial Bus devices. Double-click the screen there, choose Details, then pick Device instance path under Property.</p>
+  <p>If yours is another model, or you use a Mac or Linux, look at <a href="https://github.com/mathoudebine/turing-smart-screen-python">turing-smart-screen-python</a>. It is free too and knows many more screens. On Windows, Fire Panel can still run in a window or on any monitor.</p>
 
   <h2>What you should know first</h2>
   <ul>
