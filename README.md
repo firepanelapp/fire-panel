@@ -4,7 +4,7 @@
 
 ![Fire Panel: a PC's temperatures, frame rate and more over moving flames](docs/img/share.jpg)
 
-Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, the model that Windows lists as USB\VID_1A86&PID_5722\USB35INCHIPSV2; other screens share the first two numbers and do not work), in a window or on any monitor. For Windows 10 and 11, 64-bit. Free, no account, no ads, no tracking.
+Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, the model that Windows lists as USB\VID_1A86&PID_5722\USB35INCHIPSV2; other screens share the first two numbers and do not work), in a window or on any monitor that Windows shows as a display, whatever the cable. More small USB screens are planned. For Windows 10 and 11, 64-bit. Free, no account, no ads, no tracking.
 
 It is a beta: so far it has run on one real PC, plus simulated ones in its automatic checks.
 
