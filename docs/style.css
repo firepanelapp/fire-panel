@@ -61,6 +61,7 @@ nav .in>a:hover{color:#fff}
 .two h3{margin-bottom:8px;color:#ffc583}
 .two p{color:#efdccb}
 
+.safe .lead{margin-top:14px;color:#f3d9c2;font-size:19px}
 .team{background:#6a2407}
 .team ul{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid #b9632f}
 .team li{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,.8fr) minmax(0,2fr);gap:6px 28px;padding:22px 0;border-bottom:1px solid #b9632f}
