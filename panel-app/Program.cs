@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.23.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.23.3.0")]
 
 namespace PanelApp
 {
@@ -1410,7 +1410,7 @@ namespace PanelApp
                 // Embers rise behind changing numbers, on both ways to stand, with a dropout now and then: they leave no trace, never touch a letter, and the numbers come out as without them.
                 foreach (int stand in new[] { 0, 2 })
                 {
-                    var el = new Look(); el.Put("turn", stand); string badGlow = ""; int seen5 = 0, drops5 = 0, top5 = 0; using (var ef = new Face(el))
+                    var el = new Look(); el.Put("turn", stand); string badGlow = ""; int seen5 = 0, drops5 = 0, top5 = 0, near5 = 0; using (var ef = new Face(el))
                     {
                         long et = 0; var es = new SimPanel { KeepPartialOnReopen = true, Timed = true }; var e5 = new Sender(es, 100, delegate { return et; }, delegate (int n) { et += n; }, delegate { }) { Thrifty = true, Tall = el.Upright }; var ep = new ushort[Proto.W * Proto.H]; var er = Reading.Demo(); var rnd5 = new Random(4);
                         var em = new Embers(el.Upright ? 320 : 480, el.Upright ? 480 : 320, 40, 7); var dots5 = new Dot[60]; var sp = new Spark[40]; for (int i = 0; i < sp.Length; i++) sp[i] = new Spark(); ef.Draw(er, 0, ep); ef.Burn(null, 0, ep); var ground5 = ef.GroundOf(0); e5.Ground = ground5; int lamps5 = 0; long dark5 = 0;
@@ -1424,7 +1424,7 @@ namespace PanelApp
                             bool ok5 = e5.Connected && !e5.NeedsAll ? e5.Numbers(ep, area5, 3, 3600) : e5.Step(ep, area5, 1800); var lit5 = ef.Lamps(0, ep, 1); e5.Lit = lit5.Mask; lamps5 = lit5.Pieces; if (ok5 && on) e5.Glow(lit5, 0.05, 7, 44000, e5.Flowing ? 0 : 3400); if (ok5 && on) e5.Sparks(sp, ep, area5, e5.Flowing ? 2 : n % 2 == 0 ? 4 : 40); if (ok5) e5.Fire(ep, low5(ef.FireArea(0), e5.Sparked), 50); if (e5.Gone) { drops5++; e5.Cycled = true; et += 230; es.PortCycle(); e5.Soon(); continue; } if (!e5.Connected) continue;
                             seen5 = Math.Max(seen5, e5.SparksShown); if (e5.Fading == 0 && n % 20 == 19 && n % 400 > 30) for (int i = 0; i < ep.Length; i++)
                             {
-                                if (e5.Sparked[i]) { if (!area5[i] && ep[i] != ground5[i]) badGlow = " on a letter"; if (i / Proto.W < 100) top5++; continue; }
+                                if (e5.Sparked[i]) { if (!area5[i] && ep[i] != ground5[i]) badGlow = " on a letter"; if (i / Proto.W < 100) top5++; for (int b = -3; b <= 3 && !area5[i]; b++) for (int a = -3; a <= 3; a++) { int k = i + b * Proto.W + a; if (k < 0 || k >= ep.Length || area5[k] || ep[k] == ground5[k] || Math.Abs(k % Proto.W - i % Proto.W) > 3) continue; if (a * a + b * b < 2) badGlow = " an ember beside a letter"; near5++; b = 3; break; } continue; }
                                 // Only orange glows: a white or cream letter has much more blue. And a glowing point never gets darker than readable.
                                 if (lit5.Mask[i]) { int r5 = ep[i] >> 11, b5 = ep[i] & 31; if (area5[i] || b5 * 2 > r5 + 2) { badGlow = " glow on a wrong point at " + i % Proto.W + "," + i / Proto.W + " color " + ep[i].ToString("X4") + " fire " + area5[i]; break; } if (es.Screen[i] != ep[i]) dark5++; continue; }
                                 if (!area5[i] && es.Screen[i] != ep[i]) { badGlow = " a trace at " + i % Proto.W + "," + i / Proto.W + " turn " + n; break; }
@@ -1433,7 +1433,7 @@ namespace PanelApp
                         }
                         if (lamps5 < 60 || dark5 < 1000 || e5.GlowPieces < 500) badGlow += " no glow " + lamps5 + " " + dark5 + " " + e5.GlowPieces; e5.Lit = null; ef.Burn(null, 0, ep); for (int n = 0; n < 700; n++) { et += 50; if (!e5.Connected || e5.NeedsAll) e5.Step(ep, ef.FireArea(0), 1800); else { e5.SparksAway(ep, ef.FireArea(0), true); e5.Numbers(ep, ef.FireArea(0), 3, 3600); e5.Fire(ep, ef.FireArea(0), 50); e5.Renew(); } } int left5 = 0, card5 = 0, far5 = 0; string where5 = ""; for (int i = 0; i < ep.Length; i++) if (es.Screen[i] != ep[i] && (!ef.FireArea(0)[i] || 2 * Math.Abs((es.Screen[i] >> 11) - (ep[i] >> 11)) + Math.Abs(((es.Screen[i] >> 5) & 63) - ((ep[i] >> 5) & 63)) + Math.Abs((es.Screen[i] & 31) - (ep[i] & 31)) >= 7)) { left5++; if (!ef.FireArea(0)[i]) card5++; int d5 = Math.Abs(((es.Screen[i] >> 5) & 63) - ((ep[i] >> 5) & 63)); if (d5 > far5) { far5 = d5; where5 = i % Proto.W + "," + i / Proto.W + " screen " + es.Screen[i].ToString("X4") + " frame " + ep[i].ToString("X4"); } } if (left5 > 0) badGlow += " " + left5 + " points left, cards " + card5 + ", largest " + far5 + " at " + where5 + " connected " + e5.Connected + " all " + e5.NeedsAll + " resting " + e5.FireResting + " careful " + e5.Careful; if (es.BadCommands > 0) badGlow += " misread";
                     }
-                    Check(badGlow == "" && seen5 >= 5 && drops5 >= 6, "embers rise behind the numbers, borders and titles glow, and no trace is left, " + (stand == 0 ? "wide" : "upright") + " (up to " + seen5 + " at once, " + drops5 + " dropouts)" + badGlow);
+                    Check(badGlow == "" && seen5 >= 5 && drops5 >= 6 && near5 > 20, "embers rise right behind the numbers, borders and titles glow, and no trace is left, " + (stand == 0 ? "wide" : "upright") + " (up to " + seen5 + " at once, " + drops5 + " dropouts, " + near5 + " points close to a letter)" + badGlow);
                 }
                 // The breathing is judged in motion: every border and title is looked at in every turn for a minute. 0.20.2 was only checked in still pictures and looked glitchy.
                 foreach (int kind in new[] { 0, 1, 2 })

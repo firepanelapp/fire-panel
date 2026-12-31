@@ -96,22 +96,28 @@ namespace PanelApp
     }
 
     // The floating embers of the USB screen, on a monitor, in a window or on another small screen: the same tracks, drawn in the size of that screen.
-    // They stay behind the text and the borders and fade out before they reach a letter. Above the flames only the little places they touch are drawn anew.
+    // They stay behind the text and the borders, and beside a letter only the points next to it get dark, in the shape of the letter. Above the flames only the little places they touch are drawn anew.
     public sealed class BigEmbers
     {
-        readonly int w, h, top, reach; readonly float unit, high; readonly int[] table; readonly Embers all; readonly Dot[] dots = new Dot[60]; readonly byte[] full; readonly Rectangle[] was = new Rectangle[60]; public readonly System.Collections.Generic.List<Rectangle> Touched = new System.Collections.Generic.List<Rectangle>(); public int Shown;
+        readonly int w, h, top, reach; readonly float unit, high; readonly int[] table; readonly Embers all; readonly Dot[] dots = new Dot[60]; readonly byte[] full, soft; readonly Rectangle[] was = new Rectangle[60]; public readonly System.Collections.Generic.List<Rectangle> Touched = new System.Collections.Generic.List<Rectangle>(); public int Shown;
         public BigEmbers(int w, int h, int top, int[] table)
         {
-            this.w = w; this.h = h; this.top = top; this.table = table; var u = Face.Units(w, h); unit = Math.Min(w / (float)u.Width, h / (float)u.Height); high = u.Height; reach = (int)Math.Ceiling(13 * unit); full = new byte[w * h]; all = new Embers(u.Width, u.Height, Math.Max(20, Math.Min(60, (int)Math.Round(35.0 * u.Width * u.Height / 153600))), 7);
+            this.w = w; this.h = h; this.top = top; this.table = table; var u = Face.Units(w, h); unit = Math.Min(w / (float)u.Width, h / (float)u.Height); high = u.Height; reach = (int)Math.Ceiling(13 * unit); full = new byte[w * h]; soft = new byte[w * h]; all = new Embers(u.Width, u.Height, Math.Max(20, Math.Min(60, (int)Math.Round(35.0 * u.Width * u.Height / 153600))), 7);
         }
         // Where something stands in the way: 1 a letter or a bar, 2 a border. Called when the readings changed, before the picture is dimmed.
         public void Prepare(int[] now, int[] bare, int card, int ground)
         {
-            Parallel.For(0, h, y => { for (int i = y * w; i < y * w + w; i++) { int b = bare[i] & 0xFFFFFF; full[i] = (byte)(b != (now[i] & 0xFFFFFF) ? 1 : b == card || b == ground ? 0 : 2); } }); Array.Clear(was, 0, was.Length);
+            Parallel.For(0, h, y => { for (int i = y * w; i < y * w + w; i++) { int b = bare[i] & 0xFFFFFF; full[i] = (byte)(b != (now[i] & 0xFFFFFF) ? 1 : b == card || b == ground ? 0 : 2); } }); Array.Clear(was, 0, was.Length); Array.Clear(soft, 0, soft.Length);
         }
         float Room(int x0, int y0)
         {
             int step = Math.Max(1, (int)(unit / 1.5f)), best = reach * reach + 1; for (int y = Math.Max(0, y0 - reach); y <= Math.Min(h - 1, y0 + reach); y += step) for (int x = Math.Max(0, x0 - reach); x <= Math.Min(w - 1, x0 + reach); x += step) { if (full[y * w + x] != 1) continue; int far = (x - x0) * (x - x0) + (y - y0) * (y - y0); if (far < best) best = far; } return (float)Math.Sqrt(best) / unit;
+        }
+        // How much of an ember is seen on this point, as on the USB screen. Worked out when an ember comes by, and kept until the readings change.
+        float Clear(int x0, int y0)
+        {
+            int k = y0 * w + x0; if (soft[k] > 0) return (soft[k] - 1) / 200f; float most = 4 * unit; int far0 = (int)Math.Ceiling(most), step = Math.Max(1, (int)(unit / 3)); float best = most * most; for (int y = Math.Max(0, y0 - far0); y <= Math.Min(h - 1, y0 + far0); y += step) for (int x = Math.Max(0, x0 - far0); x <= Math.Min(w - 1, x0 + far0); x += step) { if (full[y * w + x] != 1) continue; float far = (x - x0) * (x - x0) + (y - y0) * (y - y0); if (far < best) best = far; }
+            float seen = Face.Edge(Math.Sqrt(best) / unit); soft[k] = (byte)(1 + 200 * seen); return seen;
         }
         // Now: the page without flames. O: the picture, its flames are new already.
         public void Burn(double seconds, int[] now, int[] o)
@@ -128,11 +134,11 @@ namespace PanelApp
         Rectangle One(Dot d, int[] o)
         {
             float r = Math.Max(1.3f, Math.Min(2.4f, d.Size * 1.2f)), cx = (d.X + 0.5f) * unit, cy = (d.Y + 0.5f) * unit; bool deep = d.Y > high - Face.StripH + 6; if (cy < -4 * r * unit || cx < 0 || cx >= w) return Rectangle.Empty;
-            float room = Room((int)cx, (int)cy) - r - (deep ? 1 : 5); if (room <= 0) return Rectangle.Empty; float heat = Math.Min(255, d.Heat * (deep ? 1.35f : 1.15f)) * Math.Min(1, room / 3), size = Math.Max(0.8f, r * (unit > 1 ? (float)Math.Pow(unit, 0.6) : unit)), trail = unit > 1 ? 0.16f + 0.24f * Math.Min(1, (unit - 1) / 2) : 0.16f;
+            bool close = Room((int)cx, (int)cy) < 13; float heat = Math.Min(255, d.Heat * (deep ? 1.35f : 1.15f)), size = Math.Max(0.8f, r * (unit > 1 ? (float)Math.Pow(unit, 0.6) : unit)), trail = unit > 1 ? 0.16f + 0.24f * Math.Min(1, (unit - 1) / 2) : 0.16f;
             int x0 = Math.Max(0, (int)(cx - 1.5f * size)), x1 = Math.Min(w, (int)(cx + 1.5f * size) + 2), y0 = Math.Max(0, (int)(cy - 1.5f * size)), y1 = Math.Min(h, (int)(cy + 3.6f * size) + 2); if (x1 <= x0 || y1 <= y0) return Rectangle.Empty;
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
             {
-                int i = y * w + x; if (full[i] != 0) continue; float dx = (x + 0.5f - cx) / size, dy = (y + 0.5f - cy) / size, far = dx * dx + dy * dy * (dy < 0 ? 1 : trail); if (far > 2.6f) continue; int t = table[(int)(4 * heat * Math.Exp(-0.9f * far))]; if (t == 0) continue;
+                int i = y * w + x; if (full[i] != 0) continue; float dx = (x + 0.5f - cx) / size, dy = (y + 0.5f - cy) / size, far = dx * dx + dy * dy * (dy < 0 ? 1 : trail); if (far > 2.6f) continue; float glow = close ? heat * Clear(x, y) : heat; int t = table[(int)(4 * glow * Math.Exp(-0.9f * far))]; if (t == 0) continue;
                 int c = o[i]; o[i] = Math.Max(c & 0xFF0000, t & 0xFF0000) | Math.Max(c & 0xFF00, t & 0xFF00) | Math.Max(c & 0xFF, t & 0xFF);
             }
             return new Rectangle(x0, y0, x1 - x0, y1 - y0);

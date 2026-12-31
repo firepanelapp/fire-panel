@@ -21,13 +21,13 @@ namespace PanelApp
             for (int n = 0; n < into.Length; n++)
             {
                 var s = into[n]; s.Next.Clear(); s.NextColor.Clear(); if (n >= count || dots[n].Heat < 40) continue; var d = dots[n]; float r = Math.Max(1.3f, Math.Min(2.4f, d.Size * 1.2f)); int reach = (int)Math.Ceiling(r * 1.4f), tail = (int)Math.Ceiling(r * 3f);
-                // Close to a letter a glowing dot looks like a full stop or a decimal point. So the whole ember fades out before it gets there, and glows again behind the text.
-                // Down in the flames the letters have their own dark edge, so there an ember may come closer.
-                bool deep = d.Y > top + 6; float room = Room(d.X, d.Y, o, ground, area) - r - (deep ? 1 : 5); if (room <= 0) continue; d.Heat = Math.Min(255, d.Heat * (deep ? 1.35f : 1.15f)) * Math.Min(1, room / 3);
+                // An ember passes right behind the text. Only its points beside a letter get dark, so the dark edge has the shape of the letter.
+                // Until 0.23.2 the whole ember went out eight to ten points away, which left a dark box around the big numbers. (Asked for by the owner on 31 December 2026.)
+                bool deep = d.Y > top + 6; bool close = Room(d.X, d.Y, o, ground, area) < 14; d.Heat = Math.Min(255, d.Heat * (deep ? 1.35f : 1.15f));
                 for (int y = (int)d.Y - reach; y <= (int)d.Y + tail + 1; y++) for (int x = (int)d.X - reach; x <= (int)d.X + reach + 1; x++)
                 {
                     if (x < 0 || y < 0 || x >= cw || y >= ch) continue; float dx = (x - d.X) / r, dy = (y - d.Y) / r, far = dx * dx + dy * dy * (dy < 0 ? 1f : 0.16f); int heat = (int)(d.Heat * Math.Exp(-0.9f * far));      // a short, cooler tail below, so it is seen as something that rises
-                    if (heat < 45) continue; int i = At(x, y, turn);
+                    if (heat < 45) continue; if (close && (heat = (int)(heat * Clear(x, y, o, ground, area))) < 45) continue; int i = At(x, y, turn);
                     if (y >= top) { if (!strip[i]) continue; ushort hot = FireLoop.Shade(heat, x, y, 256, g1[i]);      // full light: the flames get darker towards the top of the strip, an ember must not go out there and come back above it
                         if (FireLoop.Bright(hot) > FireLoop.Bright(o[i])) o[i] = hot; continue; }
                     bool open = gaps[i]; if (!open && (ground[i] != card || !Free(x, y, o, ground, area))) continue; s.Next.Add(i); s.NextColor.Add(FireLoop.Shade(heat, x, y, 256, !open));
@@ -43,6 +43,12 @@ namespace PanelApp
         float Room(float x, float y, ushort[] o, ushort[] ground, bool[] area)
         {
             int x0 = (int)Math.Round(x), y0 = (int)Math.Round(y), best = 196; for (int b = Math.Max(0, y0 - 13); b <= Math.Min(ch - 1, y0 + 13); b++) for (int a = Math.Max(0, x0 - 13); a <= Math.Min(cw - 1, x0 + 13); a++) { int far = (a - x0) * (a - x0) + (b - y0) * (b - y0); if (far >= best) continue; int i = At(a, b, turn); if (!area[i] && o[i] != ground[i]) best = far; } return (float)Math.Sqrt(best);
+        }
+        // How much of an ember is seen on this point: nothing on a letter or right beside it, all of it four points away.
+        public static float Edge(double far) { if (far <= 1.5) return 0; float t = (float)Math.Min(1, (far - 1.5) / 2.5); return t * t * (3 - 2 * t); }
+        float Clear(int x, int y, ushort[] o, ushort[] ground, bool[] area)
+        {
+            int best = 16; for (int b = Math.Max(0, y - 3); b <= Math.Min(ch - 1, y + 3); b++) for (int a = Math.Max(0, x - 3); a <= Math.Min(cw - 1, x + 3); a++) { int far = (a - x) * (a - x) + (b - y) * (b - y); if (far >= best) continue; int i = At(a, b, turn); if (!area[i] && o[i] != ground[i]) best = far; } return Edge(Math.Sqrt(best));
         }
         // No letter on this point or right beside it.
         bool Free(int x, int y, ushort[] o, ushort[] ground, bool[] area)
