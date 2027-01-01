@@ -56,9 +56,10 @@ namespace PanelApp
         public const string FileName = "screens.ini"; public readonly HashSet<string> On = new HashSet<string>(); public bool Window, UsbOff; public readonly Dictionary<string, int> Small = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); /* small USB screens of other makers, and how far each is turned */ readonly Dictionary<string, int> pages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); public Rectangle Place = new Rectangle(120, 120, 960, 640);
         public bool Any { get { return Window || On.Count > 0 || Small.Count > 0; } }
         // The page of one monitor, or of the window (WindowId). -1: the same page as the USB screen.
-        public const string WindowId = "window"; public int PageOf(string id) { int p; return pages.TryGetValue(id, out p) ? p : -1; } public void Page(string id, int p) { if (p >= 0 && p < Face.Pages) pages[id] = p; else pages.Remove(id); }
+        public const string WindowId = "window"; public int PageOf(string id) { int p; return pages.TryGetValue(id, out p) ? p : -1; } public void Page(string id, int p) { if (p >= 0 && p <= TeamOptions.Page) pages[id] = p; else pages.Remove(id); }
         public Screens Copy() { return Read(Text()); } public bool Same(Screens o) { var a = Copy(); a.Place = o.Place; return a.Text() == o.Text(); }
         // What was changed in a draft goes into what the file says now. Whatever else changed there meanwhile stays.
+        public void WithoutTeam() { foreach (string id in pages.Keys.ToArray()) if (pages[id] == TeamOptions.Page) pages[id] = 0; }
         public static Screens Merge(Screens was, Screens want, Screens now) { var z = now.Copy(); if (want.Window != was.Window) z.Window = want.Window; if (want.UsbOff != was.UsbOff) z.UsbOff = want.UsbOff; foreach (string id in want.On.Except(was.On)) z.On.Add(id); foreach (string id in was.On.Except(want.On)) z.On.Remove(id); foreach (var s in want.Small) { int had; if (!was.Small.TryGetValue(s.Key, out had) || had != s.Value) z.Small[s.Key] = s.Value; } foreach (string id in was.Small.Keys.Where(x => !want.Small.ContainsKey(x)).ToList()) z.Small.Remove(id); foreach (string id in was.pages.Keys.Union(want.pages.Keys).ToList()) if (want.PageOf(id) != was.PageOf(id)) z.Page(id, want.PageOf(id)); return z; }
         // Every one has a page of its own, so none of them follows the remote.
         public bool AllOwn { get { return Any && (!Window || PageOf(WindowId) >= 0) && On.All(id => PageOf(id) >= 0) && Small.Keys.All(id => PageOf(id) >= 0); } }
@@ -90,12 +91,13 @@ namespace PanelApp
         public void Size(Look look, int w, int h, DateTime t) { Dispose(); W = H = 0; Moves = false; fire = null; embers = null; page = -1; /* no size until all of it is there: memory can run out in between */ Now = new int[w * h]; Out = new int[w * h]; int light = look.BrightnessAt(t); face = new Face(look, light, w, h); if (look.Is("flames")) { fire = new BigFire(w, h, look, light); embers = new BigEmbers(w, h, fire.Top, fire.Table); } Moves = fire != null; W = w; H = h; }
         public void Fill(Reading r, int p, FireLoop f, double seconds)
         {
-            page = p; face.Sheet(r, p, Now); if (fire != null) { fire.Prepare(Now, face.Bare(p), face.Open(p)); embers.Prepare(Now, face.Bare(p), face.CardRgb, face.GroundRgb); } int k = face.Percent; if (k < 100) for (int i = 0; i < Now.Length; i++) { int c = Now[i]; Now[i] = (c >> 16 & 255) * k / 100 << 16 | (c >> 8 & 255) * k / 100 << 8 | (c & 255) * k / 100; }
-            Buffer.BlockCopy(Now, 0, Out, 0, Now.Length * 4); if (f != null) Burn(f, seconds);
+            page = p; face.Sheet(r, p, Now); if (p != TeamOptions.Page && fire != null) { fire.Prepare(Now, face.Bare(p), face.Open(p)); embers.Prepare(Now, face.Bare(p), face.CardRgb, face.GroundRgb); } int k = face.Percent; if (k < 100) for (int i = 0; i < Now.Length; i++) { int c = Now[i]; Now[i] = (c >> 16 & 255) * k / 100 << 16 | (c >> 8 & 255) * k / 100 << 8 | (c & 255) * k / 100; }
+            if (p == TeamOptions.Page) face.Campfires(f, fire == null ? 3 : seconds, null, Now);
+            Buffer.BlockCopy(Now, 0, Out, 0, Now.Length * 4); if (p != TeamOptions.Page && f != null) Burn(f, seconds);
         }
-        public void Burn(FireLoop f, double seconds) { if (fire != null && page >= 0) { fire.Burn(f, seconds, Now, Out); embers.Burn(seconds, Now, Out); } }
+        public void Burn(FireLoop f, double seconds) { if (page == TeamOptions.Page) { if (fire != null) face.Campfires(f, seconds, null, Out); return; } if (fire != null && page >= 0) { fire.Burn(f, seconds, Now, Out); embers.Burn(seconds, Now, Out); } }
         public BigEmbers Embers { get { return embers; } }
-        public int Top { get { return fire == null ? 0 : fire.Top; } }
+        public int Top { get { return page == TeamOptions.Page || fire == null ? 0 : fire.Top; } }
         public bool Put(IntPtr dc, int from) { var h = new Head { Size = 40, W = W, H = -(H - from), Planes = 1, Bits = 32 }; var pin = GCHandle.Alloc(Out, GCHandleType.Pinned); try
             {
                 bool ok = Put2(dc, 0, from, W, H - from, 0, 0, 0, H - from, IntPtr.Add(pin.AddrOfPinnedObject(), from * W * 4), ref h, 0) != 0; if (from == 0 || embers == null) return ok;
@@ -116,7 +118,7 @@ namespace PanelApp
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
 
         public string Key { get { return Where == null ? Screens.WindowId : Where.Id; } } public int PageNow { get { return page; } } public Bitmap Picture() { return canvas.Picture(); }
-        public readonly Display Where; readonly bool alone; readonly WallHost host; readonly Canvas canvas = new Canvas(); volatile bool dirty = true, gone; int w, h; IntPtr hwnd; long nextRead, nextLook, nextSize; readonly object busy = new object(); int page = -1, mark = -1, lit = -1; bool behind;
+        public readonly Display Where; readonly bool alone; readonly WallHost host; readonly Canvas canvas = new Canvas(); volatile bool dirty = true, gone; int w, h; IntPtr hwnd; long nextRead, nextLook, nextSize, nextCamp; readonly object busy = new object(); int page = -1, mark = -1, lit = -1; bool behind;
         public double Ms; public int Drawn;
         public WallForm(WallHost host, Display where, bool alone, Rectangle place)
         {
@@ -184,6 +186,8 @@ namespace PanelApp
             if (behind) return 0; int cw = w, ch = h, light = look.BrightnessAt(DateTime.Now); bool full = false; double t = ms / 1000.0 * look.Num("flame_speed") / 107.0; long began = Stopwatch.GetTimestamp();
             if ((canvas.W != cw || canvas.H != ch) && canvas.W > 0 && ms < nextSize) return 0;      // while somebody drags the edge, a new size is drawn a few times a second, not at every step
             if (canvas.W != cw || canvas.H != ch) nextSize = ms + 150; if (canvas.W != cw || canvas.H != ch || mark != look.Mark || lit != light) { canvas.Size(look, cw, ch, DateTime.Now); mark = look.Mark; lit = light; full = true; } if (dirty || wanted != page) full = true;
+            if (wanted == TeamOptions.Page && !full && ms < nextRead && ms < nextCamp) return 0;
+            if (wanted == TeamOptions.Page) nextCamp = ms + 90;
             if (full || ms >= nextRead) { dirty = false; nextRead = ms + 1000; page = wanted; canvas.Fill(r, page, fire, t); full = true; } else if (canvas.Moves && fire != null) canvas.Burn(fire, t); else return 0;
             bool drew; var dc = GetDC(hwnd); if (dc == IntPtr.Zero) return Missing(ms); try { drew = canvas.Put(dc, full ? 0 : canvas.Top); } finally { ReleaseDC(hwnd, dc); } double took = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency; Ms = Drawn == 0 ? took : Ms * 0.95 + took * 0.05; Drawn++; return drew ? 1 : Missing(ms);
         }
@@ -306,7 +310,7 @@ namespace PanelApp
         }
         string PageFile { get { return Path.Combine(home, "page.txt"); } }
         // Turning the page here gives this one screen its own page. The USB screen and the others stay as they are. When this is all there is, it turns the common page, so the remote goes on working for it.
-        public void Turn(WallForm f, int by) { int now = screens.PageOf(f.Key); if (now < 0) now = RemoteLink.Load(PageFile); int to = (now + by + Face.Pages) % Face.Pages; string id = f.Key; bool only = Forms.Length == 1 && Smalls.Length == 0 && !Sending; if (only) RemoteLink.Save(PageFile, to); Change(z => z.Page(id, only ? -1 : to)); }
+        public void Turn(WallForm f, int by) { int now = screens.PageOf(f.Key); if (TeamFeed.On && (now == TeamOptions.Page || now < 0 && RemoteLink.Load(PageFile) == TeamOptions.Page)) return; if (now < 0) now = RemoteLink.Load(PageFile); int to = (now + by + Face.Pages) % Face.Pages; string id = f.Key; bool only = Forms.Length == 1 && Smalls.Length == 0 && !Sending; if (only) RemoteLink.Save(PageFile, to); Change(z => z.Page(id, only ? -1 : to)); }
         public void Settings() { if (!Trial) try { Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = false }); } catch (Exception) { } }
 
         void Paint()
@@ -320,13 +324,13 @@ namespace PanelApp
                         // The only monitor it shows on was unplugged. Until it is back there is nothing to read and nothing to draw.
                         var all = Forms; var little = Smalls; bool lit = little.Any(x => x.Ready); if (all.Length == 0) moving.Went(true, ms); if (all.Length > 0 || lit) shownAt = ms; else if (feed == null || ms - shownAt > 10000)
                         {
-                            if (feed != null) { readings = null; feed.Dispose(); feed = null; } if (reads != null) { reads.Dispose(); reads = null; } if (fine) { fine = false; timeEndPeriod(1); } if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall); Thread.Sleep(500); continue;
+                            if (feed != null) { if (TeamFeed.On) TeamFeed.Stop(); readings = null; feed.Dispose(); feed = null; } if (reads != null) { reads.Dispose(); reads = null; } if (fine) { fine = false; timeEndPeriod(1); } if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall); Thread.Sleep(500); continue;
                         }
                         try
                         {
-                            if (feed == null && !Trial) reads = new Mutex(false, Games.WallReads); if (feed == null) readings = feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000);
-                            if (ms >= nextSlow) { nextSlow = ms + 300; page = RemoteLink.Load(PageFile); var l = watch.Next(); if (l != null) look = l; game = Games.On(); if (look.Is("flames") && !asked) { asked = true; ThreadPool.QueueUserWorkItem(delegate { try { fire = FireLoop.Load(Path.Combine(home, "fire.loop")) ?? FireLoop.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fire.loop")); } catch (Exception) { } }); } }
-                            var where = screens; foreach (var f in all) { int own = where.PageOf(f.Key); f.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } foreach (var v in little) { int own = where.PageOf(v.Key); v.Step(ms, feed.Latest, look, own < 0 ? page : own, fire); } moving.Went(true, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
+                            if (feed == null) TeamFeed.Load(home); if (feed == null && !Trial) reads = new Mutex(false, Games.WallReads); if (feed == null) readings = feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000);
+                            if (ms >= nextSlow) { nextSlow = ms + 300; page = RemoteLink.Load(PageFile); var l = watch.Next(); if (l != null) look = l; game = Games.On(); if ((look.Is("flames") || TeamFeed.On) && !asked) { asked = true; ThreadPool.QueueUserWorkItem(delegate { try { fire = FireLoop.Load(Path.Combine(home, "fire.loop")) ?? FireLoop.Load(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fire.loop")); } catch (Exception) { } }); } }
+                            var team = TeamFeed.View.Options; var where = screens; foreach (var f in all) { int own = where.PageOf(f.Key); f.Step(ms, feed.Latest, look, team.Accept(own < 0 ? page : own), fire); } foreach (var v in little) { int own = where.PageOf(v.Key); v.Step(ms, feed.Latest, look, team.Accept(own < 0 ? page : own), fire); } moving.Went(true, ms); if (!Trial) PanelApp.Alive.Beat(PanelApp.Alive.Wall);
                         }
                         catch (Exception e) { moving.Went(false, ms); if (Trial) File.AppendAllText(Path.Combine(home, "wall-trouble.txt"), e + "\r\n"); Thread.Sleep(500); }
                         bool want = look.Is("flames") && !game; if (want != fine) { fine = want; if (fine) timeBeginPeriod(1); else timeEndPeriod(1); }      // even steps, only while flames move outside games
@@ -334,7 +338,7 @@ namespace PanelApp
                         Thread.Sleep(Rest(look.Is("flames") ? game ? 66 : 33 : 200, (int)(clock.ElapsedMilliseconds - ms)));
                     }
                 }
-                finally { if (fine) timeEndPeriod(1); readings = null; if (feed != null) feed.Dispose(); if (reads != null) reads.Dispose(); }
+                finally { if (TeamFeed.On) TeamFeed.Stop(); if (fine) timeEndPeriod(1); readings = null; if (feed != null) feed.Dispose(); if (reads != null) reads.Dispose(); }
         }
         internal static int Rest(int every, int took) { return Math.Max(2, Math.Max(every - took, Math.Min(1000, took * 2 / 3))); }
 

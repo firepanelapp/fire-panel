@@ -157,7 +157,7 @@ namespace PanelApp
 
         // ---- the boxes
         static readonly string[] Main = { "time", "fps", "lat", "sky", "cpu", "gpu", "ram", "net", "disk" }, One = { "title", "clock", "body" }, Three = { "title", "clock", "drive1", "drive2", "drive3" };
-        public static string[] Boxes(int page) { return page == 0 ? Main : page == 3 ? Three : One; }
+        public static string[] Boxes(int page) { if (page == TeamOptions.Page) return new string[0]; return page == 0 ? Main : page == 3 ? Three : One; }
         public static string NameOf(int page, string id)
         {
             switch (id) { case "time": case "clock": return "Clock"; case "fps": return "FPS / Hz"; case "lat": return "LAT / PING"; case "sky": return "Weather"; case "cpu": return "Processor (CPU)"; case "gpu": return "Graphics card (GPU)"; case "ram": return "RAM"; case "net": return "Network"; case "disk": return "Drive"; case "title": return "Page title"; case "body": return "Readings"; }
@@ -318,7 +318,7 @@ namespace PanelApp
             try
             {
                 string f = Path.Combine(home, Look.FileName); var t = File.Exists(f) ? File.GetLastWriteTimeUtc(f) : DateTime.MinValue; if (any && t == seen) return null;
-                var l = Look.Load(home, normal); seen = t; any = true; return l;
+                var l = Look.Load(home, normal); TeamFeed.Load(home); seen = t; any = true; return l;
             }
             catch (Exception) { return any ? null : normal.Fresh(); }
         }

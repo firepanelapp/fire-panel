@@ -125,3 +125,4 @@ body:has(.lost){display:flex;flex-direction:column;min-height:100vh}.lost{flex:1
 .fits li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
 .fits .yes{color:#ffd064}.fits .maybe{color:var(--flame)}.fits .no{color:var(--soft)}
 @media(max-width:520px){.fits li{grid-template-columns:minmax(0,1fr);gap:2px}}
+#ai-team img{display:block;width:100%;max-width:520px;height:auto;border-radius:14px}

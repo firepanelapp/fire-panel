@@ -1,6 +1,6 @@
-version=0.24.0.0
-news=New: ready layouts for the main page (Gaming, Simple and Weather) under Settings, Boxes. Your own setup is kept. Boxes can now also show the 1% low frame rate, the temperature in 3 hours and the chance of rain.
-file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|3643004452938E66121556BA4503A1980D2E70FF58F85155918B42905992DE71|596480
-file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|7B3E4D7750002E314EE6D110D65ADE4394FA05370F01342DC4ACECF57A626A34|827392
-file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|13F09E91FF0E780973B8A87A41835B5FFC900223A76650A36598012E08A42CC2|826368
-sign=hTcAocuKVlYkuiJ7VLfDksf5vYKEAQkjopgVE6CAJ6ceyfvgZgEtHFldlmyeO992WzV0wQns2kH1hHwwG3C9vOiWOHPL02WB/Bg6u0k8Z7Aoae0mPUZ6J2/QocsIUJ5ET3yDCOXviWobRA+z/RL2xdjwOHWZqRi3EH52r+k0IOla9XkC4nO8Km8CUgzXl52xYm09Pw1mCC1XzQG8C3VfdcVkX6hIaE+GytUNEQ7//uhuGdPnY5nXOaAd+LhIHfxuGkeS8xPkZ6FnCdu713Vv+gO4dWFC4M8MoUu3X3FBhrprWb6HFpzCsuWWrTs56ssqAMm0a90CBC8gEsCs/rXTnMGAnDl2olYDMKIH7MuGjcWhlKiV3Ihe5Q5Fgkvc16RiE4Ce4Pzj0fNGQPhPDX8qPJx+pEXQXXfwKeJpOv2HKDI4g3+pcgD+UyASN6T25SLZyrl0NFJ9/67wHQNO4Yl9BJI0nJ2QmZynwsNWFHvhI8Cpav2lEEkYQRJx1c2WNIWo
+version=0.25.0.0
+news=New: an AI team page with a small campfire for each of up to four AI programs (Claude, Codex, Antigravity, DeepSeek). It is off until you switch it on under Settings, Style, AI team. It never opens your chats.
+file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|195E57D6D25CD6611686C5DD053431B8C1598827A317FB999905C40EE0EB4467|624128
+file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|6F8BA71851C3E471615F247863F85FE1B592406F06845182420495065A9333A1|855040
+file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|2067721492D62D7D316F47EB2FF83D0F17D51692895E0BA3268DBCDBFE82B102|861696
+sign=TyzHM6Bno48EzgynmgbYgvcm06MByjMVcYXqx38+4IqLRyzXybm+Y8hKJBUFGlPIenz7b/6XcwmCydHujCPRipPSuFeNkyI+Yof/8gc3eU/N3tJND3f5i2lWSALPZHlsMNOuQ0oY46nihtwRzYFJ3FrbxmshFqmgm2gD6zDO/XwGOp4iBtd+Ozp6Pe7ZH55Mx6LwWCCANCHjRgZcjQIi6leBH6JeTxqZ4xM3GnZEykcvAukJyyq25aGzPPzdWIlxzxwaSLiSLqNf1OxsaBcmLibR1ZnuzzbYL92hUqO6hssC/SmLEOZvELVrwxYr5vEErg6f5497VlI8ebZbVj0mJ6OBlgSIdkT47hPWdNA3Y8i58v8Ddr2PX/FT6A+s4nzjyEW7ZXAwekpPsEjrIDCcapEQ4mRITpxaRP9A4viMT9/xQ3PvNzNTSqZ3rFil7uIL76Wp1hned3WuE9719CRsN51P3mtIg5hAHlV+pE1OkS6WFpQ2kmfkwr8IqrHd+Kif

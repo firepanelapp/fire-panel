@@ -8,6 +8,14 @@ Your PC's numbers over moving flames, on a 3.5 inch USB screen (Turing / TURZX, 
 
 It is a beta. It has been tested heavily in simulations, but only a little on real PCs so far.
 
+## A campfire for your AI team
+
+In Settings, choose Style, then AI team. Switch on the AI team page, pick up to four programs and give them names if you like. Press Apply, then use the remote arrows to find AI team and press Apply again to show it. You can also choose it for a monitor under Screens.
+
+Each little fire burns while its program is open and a session file changed in the last three minutes. Older changes show as embers. A closed program has dark coals. The time is the age of the last file change. Two dashes mean there is no reliable reading. Long tasks can look quiet, and a finished task can keep its flame for three minutes.
+
+Claude Code and Claude desktop share one choice. The other choices are Codex, Antigravity and DeepSeek Harness. Ordinary Claude desktop chats may leave no suitable activity time. The page is off by default. It checks only running programs and file times on this PC, opens no session files and sends nothing online.
+
 ## Safe and stable
 
 - **No malware, nothing hidden:** we put no viruses, spyware, ads or hidden programs in it, and all the code is here to check.

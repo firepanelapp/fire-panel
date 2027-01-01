@@ -15,13 +15,13 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel Remote")]
-[assembly: System.Reflection.AssemblyVersion("0.24.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.25.0.0")]
 
 namespace PanelApp
 {
     sealed partial class RemoteForm : Form
     {
-        static readonly string[] Names = { "Main", "CPU", "GPU", "Drives", "Memory", "This PC" };
+        static readonly string[] Names = { "Main", "CPU", "GPU", "Drives", "Memory", "This PC", "AI team" };
         static readonly Color Back = Skin.Back, Text1 = Skin.Text1, Text2 = Skin.Text2, Amber = Skin.Amber, Dim = Skin.Dim;
         static readonly string Home = AppDomain.CurrentDomain.BaseDirectory; readonly string pageFile, lookFile, lookHome;
         bool usbOff; readonly RemoteLink link; readonly string adapter; readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 50 };
@@ -33,6 +33,8 @@ namespace PanelApp
         public bool Testing; public int Strays;
         protected override bool ShowWithoutActivation { get { return Testing; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; if (Testing) c.ExStyle |= 0x08000000; return c; } }
+        TeamOptions savedTeam, teamDraft; bool teamPreview;
+        public int PageCount { get { return savedTeam.Pages; } }
         public int PageNow { get { return page; } } public int ScreenNow { get { return link.Page; } } public bool Offers { get { return send.Visible; } } public void ApplyPage() { InvokeOnClick(send, EventArgs.Empty); } bool Moved { get { return page != onScreen; } } public bool Live { get { return live; } }
         sealed class Arrow : Button
         {
@@ -69,7 +71,7 @@ namespace PanelApp
             var set = Settings(); string v; adapter = set.TryGetValue("network", out v) ? v : ""; int many; sparks = new Spark[set.TryGetValue("embers", out v) && int.TryParse(v, out many) ? Math.Max(0, Math.Min(60, many)) : 35]; for (int i = 0; i < sparks.Length; i++) sparks[i] = new Spark();
             lookHome = Pictures.Home = looks; Looking(); Sensors.PlaceFile = Path.Combine(looks, Places.FileName); pageFile = Path.Combine(looks, "page.txt"); lookFile = Path.Combine(looks, Look.FileName); normal = new Look(set); try { saved = Look.Load(looks, normal); } catch (Exception) { saved = normal.Fresh(); } if (saved["flame_file"] != "") { Best(saved); try { saved.Save(lookFile); } catch (Exception) { } } draft = saved.Copy();
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
-            link = new RemoteLink(linkName); page = onScreen = RemoteLink.Load(pageFile);
+            link = new RemoteLink(linkName); savedTeam = TeamOptions.Load(looks); teamDraft = savedTeam.Copy(); page = onScreen = savedTeam.Accept(RemoteLink.Load(pageFile));
             Text = "Fire Panel Remote"; BackColor = Back; DoubleBuffered = true; KeyPreview = true; StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 9.5f);
             ClientSize = new Size((int)(960 * s), (int)(680 * s)); MinimumSize = new Size((int)(560 * s), (int)(400 * s));
             Recall();
@@ -107,7 +109,7 @@ namespace PanelApp
 
         public void Turn(int by)
         {
-            page = (page + by + Face.Pages) % Face.Pages; nextDraw = 0; chosen = null; if (editing) Rebuild(); Beat();
+            page = savedTeam.Turn(page, by); nextDraw = 0; chosen = null; if (editing) Rebuild(); Beat();
         }
         // The page looked at goes to the screen, and is kept for the next start.
         void SendPage()
@@ -130,9 +132,11 @@ namespace PanelApp
             if (small) { if (!editing) Unready(); return; }
             link.Here(); live = link.DisplayRunning; usbOff = UsbRest.Off(lookHome); if (!Testing && clock.ElapsedMilliseconds - wallAt > 1000) { wallAt = clock.ElapsedMilliseconds; Mutex m; try { wallOn = Mutex.TryOpenExisting(Games.WallMutex, out m); if (wallOn) m.Dispose(); } catch (Exception) { wallOn = false; } var z = wallOn && !live ? Screens.TryLoad(lookHome) : null; ownPages = z != null && z.AllOwn;
                 // Without a USB display the page can still be turned in the window itself.
-                if (wallOn && !live && clock.ElapsedMilliseconds - pickedAt > 1500) { int p = RemoteLink.Load(pageFile); if (p != onScreen) { bool follow = !Moved; onScreen = p; if (follow) { page = p; chosen = null; stale = true; if (editing) Rebuild(); } } } } Watch(); int turn;
+                if (wallOn && !live && clock.ElapsedMilliseconds - pickedAt > 1500) { int p = RemoteLink.Load(pageFile); p = savedTeam.Accept(p); if (p != onScreen) { bool follow = !Moved; onScreen = p; if (follow) { page = p; chosen = null; stale = true; if (editing) Rebuild(); } } } } Watch(); int turn;
             // The page was changed from elsewhere. Whoever is looking at another page here stays there. Just after a press the display may still be on its way.
-            if (live && clock.ElapsedMilliseconds - pickedAt > 1500 && link.Page != onScreen) { bool follow = !Moved; onScreen = link.Page; if (follow) { page = onScreen; chosen = null; stale = true; if (editing) Rebuild(); } }
+            if (live && clock.ElapsedMilliseconds - pickedAt > 1500 && savedTeam.Accept(link.Page) != onScreen) { bool follow = !Moved; onScreen = savedTeam.Accept(link.Page); if (follow) { page = onScreen; chosen = null; stale = true; if (editing) Rebuild(); } }
+            bool needTeam = !Testing && savedTeam.On && page == TeamOptions.Page && !(live && !usbOff && !editing && !Moved && link.Page == page);
+            if (needTeam != teamPreview) { teamPreview = needTeam; if (needTeam) TeamFeed.Use(savedTeam); else TeamFeed.Stop(); nextDraw = 0; }
             var seen = picture; bool offer = !editing && Moved; if (send.Visible != offer) { send.Visible = offer; Invalidate(); }
             if (live && !usbOff && !editing && !Moved && link.Page == page)
             {
@@ -143,12 +147,13 @@ namespace PanelApp
             {
                 if (face == null || stale) { stale = false; if (face != null) face.Dispose(); int lit = draft.BrightnessAt(DateTime.Now); face = new Face(draft, lit); draft.PaintFlames(lit); nextDraw = 0; }
                 Ready();
-                if (live && editing && !Moved && shownTurn == draft.Turn && !feed.Latest.CpuLoad.HasValue && clock.ElapsedMilliseconds - fedAt < 4000) { Status(); return; }
-                if (clock.ElapsedMilliseconds >= nextDraw) { nextDraw = clock.ElapsedMilliseconds + 1000; var latest = feed.Latest; CardsChanged(); face.Draw(latest, page, picture); face.Release(page); SkySays(latest.SkyNote); }
-                var f = draft.Is("flames") ? fire : null; if (f != null) { double at = clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0; f.At(at, flames); }
+                if (page != TeamOptions.Page && live && editing && !Moved && shownTurn == draft.Turn && !feed.Latest.CpuLoad.HasValue && clock.ElapsedMilliseconds - fedAt < 4000) { Status(); return; }
+                if (clock.ElapsedMilliseconds >= nextDraw) { nextDraw = clock.ElapsedMilliseconds + 1000; var latest = feed.Latest; CardsChanged(); if (page == TeamOptions.Page) face.CampPreview = Testing ? new TeamView(savedTeam) : TeamFeed.View; face.Draw(latest, page, picture); face.Release(page); SkySays(latest.SkyNote); }
+                var f = draft.Is("flames") ? fire : null; if (page == TeamOptions.Page) face.Campfires(fire, f == null ? 3 : clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0, picture, null);
+                else if (f != null) { double at = clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0; f.At(at, flames); }
                 face.Burn(f == null ? null : flames, page, picture); turn = draft.Turn;
                 // The same floating embers as on the screen.
-                if (f != null && sparks.Length > 0) { int wide = draft.Upright ? 320 : 480; if (emberW != wide) { emberW = wide; ember = new Embers(wide, 800 - wide, sparks.Length, 7); } face.Sparks(dots, ember.Fill(clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0, dots), page, picture, sparks); Face.With(sparks, picture, seen = lively); }
+                if (page != TeamOptions.Page && f != null && sparks.Length > 0) { int wide = draft.Upright ? 320 : 480; if (emberW != wide) { emberW = wide; ember = new Embers(wide, 800 - wide, sparks.Length, 7); } face.Sparks(dots, ember.Fill(clock.ElapsedMilliseconds / 1000.0 * draft.Num("flame_speed") / 107.0, dots), page, picture, sparks); Face.With(sparks, picture, seen = lively); }
             }
             var old = shot; shot = Face.FromPanel(seen, turn); if (old != null) old.Dispose(); if (turn != shownTurn) { shownTurn = turn; Place(); Invalidate(); } else Invalidate(new Rectangle(0, 0, Room, ClientSize.Height));
             if (editing) Status(); if (editing && tab == 4 && clock.ElapsedMilliseconds - listedAt > 2000 && MouseButtons == MouseButtons.None) { listedAt = clock.ElapsedMilliseconds; if (Listed() != listed) Rebuild(); } if (editing && tab == 1 && !miniLit && fire != null && grab < 0) Rebuild();      // the flames are loaded now, so the small picture gets them too
@@ -173,7 +178,7 @@ namespace PanelApp
             using (var big = new Font("Segoe UI Semibold", 17)) using (var small = new Font("Segoe UI", 10.5f)) using (var mid = new StringFormat { Alignment = StringAlignment.Center }) using (var b1 = new SolidBrush(Text1)) using (var b2 = new SolidBrush(Text2))
             {
                 g.DrawString(Names[page], big, b1, cx, y, mid); float dy = y + 38 * s, gap = 20 * s;
-                for (int i = 0; i < Names.Length; i++) { float r = (i == page ? 5.5f : 4) * s, x = cx + (i - (Names.Length - 1) / 2f) * gap; using (var b = new SolidBrush(i == page ? Amber : Dim)) g.FillEllipse(b, x - r, dy - r, 2 * r, 2 * r); }
+                for (int i = 0; i < PageCount; i++) { float r = (i == page ? 5.5f : 4) * s, x = cx + (i - (PageCount - 1) / 2f) * gap; using (var b = new SolidBrush(i == page ? Amber : Dim)) g.FillEllipse(b, x - r, dy - r, 2 * r, 2 * r); }
                 string note = restartNote != null ? restartNote : editing ? "Preview. Your screen changes when you press Apply." : !live && wallOn ? Moved ? ownPages ? "Your window or monitor has a page of its own: Settings, Screens." : "Preview. Press Apply to choose this page." : "Fire Panel is running for your window or monitor." : !live ? "Preview only: Fire Panel is not running on your screen." : usbOff ? "Preview. The USB screen is turned off under Settings, Screens." : Moved ? "Preview. Your screen still shows the " + Names[onScreen] + " page." : link.Page != page ? "Sending to your screen\u2026" : link.Connected ? "Live: this is the page on your screen." : Worry() ?? Silent;
                 g.DrawString(note, small, b2, cx, send.Visible ? Screen0.Top - 32 * s : dy + 13 * s, mid);      // the button takes its place under the picture
             }
@@ -181,7 +186,7 @@ namespace PanelApp
 
         protected override void Dispose(bool all)
         {
-            if (all) { timer.Dispose(); if (feed != null) feed.Dispose(); if (face != null) face.Dispose(); if (shot != null) shot.Dispose(); Backing.Dispose(); link.Dispose(); }
+            if (all) { timer.Dispose(); if (teamPreview) TeamFeed.Stop(); if (feed != null) feed.Dispose(); if (face != null) face.Dispose(); if (shot != null) shot.Dispose(); Backing.Dispose(); link.Dispose(); }
             base.Dispose(all);
         }
     }
@@ -232,7 +237,7 @@ namespace PanelApp
                 if (at >= 0) { if (form.PageNow != want || form.Live && form.ScreenNow != screen || form.Offers != (want != screen)) bad++; notes.Add((at == 0 ? "start" : keys[at - 1].ToString()) + " page " + form.PageNow + (form.PageNow == want ? "" : " WRONG, expected " + want) + ", screen " + form.ScreenNow + (form.ScreenNow == screen ? "" : " WRONG, expected " + screen) + (form.Offers ? ", button" : ", no button") + (form.Live ? " live" : " preview")); }
                 else screen = want = form.PageNow;
                 if (++at > keys.Length) { using (var b = new Bitmap(form.Width, form.Height)) { form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(file); } notes.Add("stray keys: " + form.Strays); File.WriteAllLines(file + ".txt", notes.ToArray()); t.Stop(); form.Close(); return; }
-                if (at > 0) { int by = keys[at - 1] == 'L' ? -1 : 1, times = keys[at - 1] == 'F' ? 7 : keys[at - 1] == 'A' ? 0 : 1; for (int i = 0; i < times; i++) { want = (want + by + Face.Pages) % Face.Pages; form.Turn(by); } if (times == 0) { screen = want; form.ApplyPage(); } }
+                if (at > 0) { int by = keys[at - 1] == 'L' ? -1 : 1, times = keys[at - 1] == 'F' ? 7 : keys[at - 1] == 'A' ? 0 : 1; for (int i = 0; i < times; i++) { want = (want + by + form.PageCount) % form.PageCount; form.Turn(by); } if (times == 0) { screen = want; form.ApplyPage(); } }
             };
             t.Start(); Application.Run(form); return bad == 0 ? 0 : 4;
         }

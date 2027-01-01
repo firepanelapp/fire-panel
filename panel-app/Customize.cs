@@ -15,8 +15,8 @@ namespace PanelApp
     {
         readonly Look normal; Look saved, draft; bool editing, stale; string chosen; readonly Stack<string> before = new Stack<string>();
         Panel side, body; Push open, apply, undo, reset; Label state; readonly Push[] tabs = new Push[10]; int tab = 1; long sentAt = -100000; string readBox = "disk"; string trouble;
-        static readonly string[] TabNames = { "Layout", "Style", "Flames", "Readings", "Screens", "Colors", "Movement", "Weather", "Picture", "More" }, Symbols = { "\uF0E2", "\uE771", "\uECAD", "\uE9D9", "\uE7F4", "\uE790", "\uEC4A", "\uE753", "\uE706", "\uE712" };
-        static readonly string[] About = { "Choose which boxes you see, where they are and how large.", "Choose moving flames or a plain look, and the shape of the boxes.", "Show or hide the flames, and pick their color and brightness.", "Choose what each box shows, and which drive.", "Choose which screens show Fire Panel, and what each one shows.", "Change all colors with one click, or pick your own.", "How fast and how smoothly the flames move.", "Your city, the units and the clock.", "Brightness, and which way up the picture is.", "Restart the USB screen, see its health, save your looks." };
+        static readonly string[] TabNames = { "Layout", "Style", "Flames", "Readings", "Screens", "Colors", "Movement", "Weather", "Picture", "More", "AI team" }, Symbols = { "\uF0E2", "\uE771", "\uECAD", "\uE9D9", "\uE7F4", "\uE790", "\uEC4A", "\uE753", "\uE706", "\uE712" };
+        static readonly string[] About = { "Choose which boxes you see, where they are and how large.", "Choose moving flames or a plain look, and the shape of the boxes.", "Show or hide the flames, and pick their color and brightness.", "Choose what each box shows, and which drive.", "Choose which screens show Fire Panel, and what each one shows.", "Change all colors with one click, or pick your own.", "How fast and how smoothly the flames move.", "Your city, the units and the clock.", "Brightness, and which way up the picture is.", "Restart the USB screen, see its health, save your looks.", "Choose up to four programs. These choices stay on this PC, separate from saved looks." };
         static readonly int[] Order = { 1, 5, 2, 6, 0, 3, 7, 4, 8, 9 };      // two rows, from left to right
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string ids);
         int P(double v) { return (int)Math.Round(v * s); }
@@ -75,18 +75,27 @@ namespace PanelApp
         // ---- changing
         // Every setting waits for Apply, also the weather place and the monitors, which are kept in files of their own. (Owner, 28 December 2026.)
         string newPlace, newMode, newCount, pendingOwn; Screens wall;      // null: not changed
-        bool Dirty { get { return pendingOwn != null || !draft.Same(saved) || newPlace != null || newMode != null || newCount != null || wall != null; } }
-        void Drop() { draft = saved.Copy(); pendingOwn = newPlace = newMode = newCount = null; wall = null; }
-        string Snap() { return draft.Text() + "\u0001" + newPlace + "\u0001" + ((wall ?? wallFrom) == null ? "" : (wall ?? wallFrom).Text()) + "\u0001" + newMode + "\u0001" + newCount + "\u0001" + pendingOwn; }
+        bool Dirty { get { return teamDraft.Text() != savedTeam.Text() || pendingOwn != null || !draft.Same(saved) || newPlace != null || newMode != null || newCount != null || wall != null; } }
+        void Drop() { teamDraft = savedTeam.Copy(); draft = saved.Copy(); pendingOwn = newPlace = newMode = newCount = null; wall = null; }
+        string Snap() { return draft.Text() + "\u0001" + newPlace + "\u0001" + ((wall ?? wallFrom) == null ? "" : (wall ?? wallFrom).Text()) + "\u0001" + newMode + "\u0001" + newCount + "\u0001" + pendingOwn + "\u0001" + teamDraft.Text(); }
         void Remember() { string t = Snap(); if (before.Count == 0 || before.Peek() != t) before.Push(t); }
         // Somebody else changed the screens meanwhile, for example closed the window by hand. That goes into every remembered step, so an Undo never takes it back.
         void Rebase(Screens was, Screens now) { if (was == null || was.Same(now)) return; var all = before.ToArray(); before.Clear(); for (int i = all.Length - 1; i >= 0; i--) { var x = all[i].Split((char)1); if (x[2] != "") x[2] = Screens.Merge(was, now, Screens.Read(x[2])).Text(); before.Push(string.Join("\u0001", x)); } }
         void Change(Action what) { Remember(); what(); stale = true; Status(); }
-        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; newCount = x[4] == "" ? null : x[4]; pendingOwn = x.Length > 5 && x[5] != "" ? x[5] : null; chosen = null; townNote = null; break; } stale = true; Rebuild(); }
-        bool Apply() { if (!SaveLook()) return false; SendPage(); return true; }
+        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); teamDraft = x.Length > 6 ? TeamOptions.Read(x[6]) : savedTeam.Copy(); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; newCount = x[4] == "" ? null : x[4]; pendingOwn = x.Length > 5 && x[5] != "" ? x[5] : null; chosen = null; townNote = null; break; } stale = true; Rebuild(); }
+        bool Apply() { if (!SaveLook()) return false; SendPage(); if (editing && (tab == 10 || tab == 4)) Rebuild(); return true; }
         bool SaveLook()
         {
-            try { if (newPlace != null) { Places.Save(PlaceFile, newPlace); newPlace = null; townNote = null; skyLast = null; } if (newMode != null || newCount != null) { if (!Updater.Choose(lookHome, "mode", newMode, "count", newCount)) throw new IOException("the choice for new versions could not be saved"); newMode = newCount = null; } SaveWall(); SaveOwn(); draft.Save(lookFile); saved = draft.Copy(); pendingOwn = null; sentAt = clock.ElapsedMilliseconds; trouble = null; Status(); return true; }
+            try { if (newPlace != null) { Places.Save(PlaceFile, newPlace); newPlace = null; townNote = null; skyLast = null; } if (newMode != null || newCount != null) { if (!Updater.Choose(lookHome, "mode", newMode, "count", newCount)) throw new IOException("the choice for new versions could not be saved"); newMode = newCount = null; } SaveWall(); SaveOwn(); bool teamChanged = teamDraft.Text() != savedTeam.Text();
+                if (teamChanged) { try { teamDraft.Save(lookHome); } catch (Exception) { throw new IOException("the AI team choices could not be saved"); } }
+                try { draft.Save(lookFile); } catch (Exception) { if (teamChanged) try { savedTeam.Save(lookHome); } catch (Exception) { } throw; }
+                if (teamChanged)
+                {
+                    bool leaving = savedTeam.On && !teamDraft.On; savedTeam = teamDraft.Copy();
+                    if (teamPreview) { TeamFeed.Stop(); teamPreview = false; }
+                    if (leaving && (page == TeamOptions.Page || onScreen == TeamOptions.Page)) { page = 0; chosen = null; if (onScreen == 0) RemoteLink.Save(pageFile, 0); }
+                    stale = true; nextDraw = 0; Invalidate();
+                } saved = draft.Copy(); pendingOwn = null; sentAt = clock.ElapsedMilliseconds; trouble = null; Status(); return true; }
             catch (Exception e) { trouble = "Could not save: " + e.Message; Status(); return false; }
         }
         string OwnFile { get { return Path.Combine(lookHome, "layout-own.ini"); } }
@@ -127,17 +136,17 @@ namespace PanelApp
         }
 
         // One press from any tab: everything as it was at the start. Like every other change it waits for Apply, and Undo takes it back. Saved looks stay.
-        void Default() { Change(delegate { draft = draft.Fresh(); }); chosen = null; Rebuild(); }
+        void Default() { Change(delegate { draft = draft.Fresh(); teamDraft = new TeamOptions(); }); chosen = null; Rebuild(); }
 
         void Status()
         {
             bool same = !Dirty; string t; Color c = Text2;
-            if (trouble != null) { t = trouble; c = Skin.Red; }
+            if (trouble != null) { t = trouble; c = Skin.Red; } else if (live && link.Elsewhere(lookHome)) { t = "This is a second copy. It does not change your screen."; c = Skin.Red; }
             else if (!same) { t = Overlap() ? "Some boxes overlap. Not on the screen yet." : draft.LowestContrast() < 3 ? "Some text is hard to read with these colors." : "Changes are not on the screen yet."; c = Amber; }
             else if (Moved && wallOn && !live) { t = "This page is not chosen yet."; c = Amber; } else if (Moved) { t = "Your screen still shows the " + Names[onScreen] + " page."; c = Amber; }
             else if (!live && wallOn) t = "\u2713  Saved. Your window or monitor follows."; else if (!live) t = "Saved. It shows when Fire Panel runs."; else if (usbOff) t = "Saved. The USB screen is turned off."; else if (link.Mark == saved.Mark) t = "\u2713  This is what your screen shows.";
             else t = clock.ElapsedMilliseconds - sentAt < 8000 ? "Sending to the screen\u2026" : "The screen has not taken it over yet.";
-            if (state.Text != t) state.Text = t; if (state.ForeColor != c) state.ForeColor = c; bool can = !same || Moved; if (apply.Enabled != can) apply.Enabled = can; bool any = before.Count > 0; if (undo.Enabled != any) undo.Enabled = any; bool own = !draft.Same(normal); if (reset.Enabled != own) reset.Enabled = own;
+            if (state.Text != t) state.Text = t; if (state.ForeColor != c) state.ForeColor = c; bool can = !same || Moved; if (apply.Enabled != can) apply.Enabled = can; bool any = before.Count > 0; if (undo.Enabled != any) undo.Enabled = any; bool own = !draft.Same(normal) || teamDraft.Text() != new TeamOptions().Text(); if (reset.Enabled != own) reset.Enabled = own;
         }
         bool Overlap() { var b = draft.BoxesShown(page); for (int i = 0; i < b.Length; i++) for (int j = 0; j < i; j++) if (b[i].IntersectsWith(b[j])) return true; return false; }
 
@@ -325,16 +334,17 @@ namespace PanelApp
             // All rows fit together at normal sizes. On a short screen retain readable letters.
             float least = ClientSize.Height < P(640) ? 0.75f : 0.5f; for (int go = 0; go < 8; go++) { Build(); int need = Q(at); if (need <= room || fit <= least) break; fit = Math.Max(least, fit * Math.Min(0.985f, (float)room / need)); }
             if (Q(at) > room) ShortSettings(room); else sheet = 0;
-            for (int i = 0; i < tabs.Length; i++) { tabs[i].Lit = i == tab; if (i == 2) { tabs[i].Text = draft.Plain ? "Background" : TabNames[2]; tabs[i].Symbol = draft.Plain ? "\uEB9F" : Symbols[2]; } tabs[i].Invalidate(); } body.ResumeLayout(); filling = false; Status(); Invalidate();
+            for (int i = 0; i < tabs.Length; i++) { tabs[i].Lit = i == tab || i == 1 && tab == 10; if (i == 2) { tabs[i].Text = draft.Plain ? "Background" : TabNames[2]; tabs[i].Symbol = draft.Plain ? "\uEB9F" : Symbols[2]; } tabs[i].Invalidate(); } body.ResumeLayout(); filling = false; Status(); Invalidate();
         }
         void Build()
         {
             tips.RemoveAll(); skyNote = null; var old = body.Controls.Cast<Control>().ToArray(); body.Controls.Clear(); foreach (var c in old) c.Dispose(); body.Font = Sized("Segoe UI", 10); at = 2; group = null; Note(tab == 2 && draft.Plain ? "Choose a color or a picture for behind the boxes." : About[tab]);
-            switch (tab) { case 0: LayoutTab(); break; case 1: StyleTab(); break; case 2: if (draft.Plain) BackTab(); else FlameTab(); break; case 3: ReadingTab(); break; case 4: ScreensTab(); break; case 5: ColourTab(); break; case 6: MoveTab(); break; case 7: WeatherTab(); break; case 8: PictureTab(); break; default: MoreTab(); break; } Shut();
+            switch (tab) { case 0: LayoutTab(); break; case 1: StyleTab(); break; case 2: if (draft.Plain) BackTab(); else FlameTab(); break; case 3: ReadingTab(); break; case 4: ScreensTab(); break; case 5: ColourTab(); break; case 6: MoveTab(); break; case 7: WeatherTab(); break; case 8: PictureTab(); break; case 10: TeamTab(); break; default: MoreTab(); break; } Shut();
         }
 
         void LayoutTab()
         {
+            if (page == TeamOptions.Page) { Head("AI team", "The cards make room for one to four programs by themselves."); Button("Choose the team", 14, 360, delegate { tab = 10; Rebuild(); }); at += 40; return; }
             if (page == 0 && !draft.Upright)
                 Choice("Ready layout", Look.LayoutNames.Cast<object>().ToList(), draft.ReadyIndex(), PickLayout).Name = "layout";
             else Note("Ready layouts are for the wide Main page.");
@@ -372,12 +382,37 @@ namespace PanelApp
             string now = draft.Text(); if (miniFire != null && now == miniOf && (miniLit || fire == null)) return; if (miniFire != null) { miniFire.Dispose(); miniPlain.Dispose(); } miniOf = now; miniLit = fire != null; miniFire = Mini(false); miniPlain = Mini(true);
         }
 
+        void TeamTab()
+        {
+            Head("AI team");
+            var enabled = Add(new Flip { Text = "AI team page", Name = "teamOn", On = teamDraft.On }, 14, 360, 32);
+            enabled.Changed += delegate { Change(delegate { teamDraft.On = enabled.On; }); }; at += 39;
+            Add(new Label { Text = "Program", ForeColor = Text2, Font = SmallFont }, 14, 164, 22);
+            Add(new Label { Text = "Your name (optional)", ForeColor = Text2, Font = SmallFont }, 186, 188, 22); at += 24;
+            for (int i = 0; i < 4; i++)
+            {
+                int n = i; var pick = Add(new Pick { Name = "teamProgram" + n, AccessibleName = "Program " + (n + 1), Index = teamDraft.App[n] }, 14, 164, 35);
+                pick.Items.AddRange(TeamOptions.Programs.Cast<object>());
+                pick.Picked += delegate { Change(delegate { teamDraft.App[n] = pick.Index; }); };
+                var name = Add(new TextBox { Text = teamDraft.Label[n], MaxLength = 16, Name = "teamName" + n, AccessibleName = "Name " + (n + 1), BackColor = Skin.Field, ForeColor = Text1 }, 186, 188, 35);
+                name.TextChanged += delegate { if (filling) return; string value = TeamOptions.Clean(name.Text); if (teamDraft.Label[n] != value) Change(delegate { teamDraft.Label[n] = value; }); };
+                at += 42;
+            }
+            Note("A blank name uses the program name. Choose None to leave a place empty. Claude includes Claude Code and the desktop app.");
+            Note("Apply first. Then use the arrows to find AI team and press Apply to show it. The pages never turn by themselves.");
+            Head("What the fire means");
+            Note("A flame means the program is open and a session file changed in the last three minutes. Embers mean an older change. Dark coals mean closed. Two dashes mean the time or activity is unknown.");
+            Note("Every ten seconds Fire Panel checks running programs and file times only. It never opens chats or sends this information anywhere. A long quiet task can look like rest.");
+            Button("Back to Style", 14, 360, delegate { tab = 1; Rebuild(); }); at += 40;
+        }
+
         void StyleTab()
         {
             Minis(); bool plain = draft.Plain; Head("Overall style", "Each style remembers its own colors, so you can switch back at any time.");
             var a = Add(new Push { Text = "With flames", Shot = miniFire, Lit = !plain, Name = "With flames" }, 14, 176, 144); a.Click += delegate { Change(delegate { draft.Put("plain", false); draft.Put("flames", true); }); Rebuild(); };
             var c = Add(new Push { Text = "Plain", Shot = miniPlain, Lit = plain, Name = "Plain" }, 198, 176, 144); c.Click += delegate { Change(delegate { draft.Put("plain", true); }); opened = null; Rebuild(); }; at += 150;
             Note(plain ? "Plain: no flames and nothing that moves. Pick a color or a picture under Background." : "With flames: moving flames behind the boxes. Plain: a still color or picture that you choose.");
+            Button("AI team", 14, 360, delegate { tab = 10; Rebuild(); }); at += 40;
             Head("Shape of the boxes"); Slider("Rounded corners", "corner", 0, 20, 1, v => v == 0 ? "Square" : v.ToString(), "How round the corners of every box are."); Switch("Show the borders of the boxes", "borders", null); Slider("Border thickness", "border", 0, 50, 2, v => v == 0 ? "No boxes" : (v / 10.0).ToString("0.0"), "How thick the colored line around every box is. At 0 the boxes disappear completely, and the whole background is seen behind the text.");
         }
         // What is behind the boxes of the plain style: a color, one of the painted scenes, or a picture of the owner.
@@ -517,7 +552,7 @@ namespace PanelApp
         string Listed() { return string.Join("|", Displays.All().Select(d => d.Id + d.Name + d.Area + d.Main)) + "|" + (SerialLink.Plugged() == 0) + "|" + string.Join("|", SmallScreens.All().Select(s => s.Id + s.Port)); }
         void ScreensTab()
         {
-            var on = wall ?? Screens.Load(lookHome); var all = Displays.All(); bool usb = SerialLink.Plugged() == 0; listed = Listed(); listedAt = clock.ElapsedMilliseconds; var names = Names.Select(x => (object)(x + " page")).ToList(); var own = new List<object> { "Same as the remote" }; own.AddRange(names);
+            var on = wall ?? Screens.Load(lookHome); var all = Displays.All(); bool usb = SerialLink.Plugged() == 0; listed = Listed(); listedAt = clock.ElapsedMilliseconds; var names = Names.Take(PageCount).Select(x => (object)(x + " page")).ToList(); var own = new List<object> { "Same as the remote" }; own.AddRange(names);
             var little = SmallScreens.All(); bool full = all.Count + little.Count > 5;      // with this many the long words make room for the switches
             Head("Your screens", full ? null : "Turn on every screen that should show Fire Panel, and pick a page for each. New screens appear here by themselves.");
             var u = Add(new Flip { Text = "Fire Panel Screen, USB" + (usb ? "" : " (not plugged in)"), On = !on.UsbOff, Name = "usb" }, 14, 360, 30); at += 32; u.Changed += delegate { Shows(z => { z.UsbOff = !u.On; }); Later(); };
@@ -548,7 +583,7 @@ namespace PanelApp
         void One(string text, string name, bool lit, int shows, List<object> own, Action<Screens, bool> turn, string id)
         {
             var f = Add(new Flip { Text = text, On = lit, Name = name }, 14, 360, 30); at += 32; f.Changed += delegate { Shows(z => turn(z, f.On)); Later(); }; if (!lit) return;
-            Choice("Shows", own, shows + 1, i => Shows(z => z.Page(id, i - 1))).Name = name + "page"; at += 2;
+            Choice("Shows", own, shows == TeamOptions.Page && !savedTeam.On ? 1 : shows + 1, i => Shows(z => z.Page(id, i - 1))).Name = name + "page"; at += 2;
         }
         Screens wallFrom;      // what the file said when the draft was begun, or after the last Apply, so an Undo changes back only what was changed here
         void Shows(Action<Screens> what)
@@ -557,7 +592,7 @@ namespace PanelApp
         }
         void SaveWall()
         {
-            if (wall == null) return; var disk = Screens.TryLoad(lookHome); if (disk == null) throw new IOException("another program holds the list of screens. Try again in a moment."); var z = wallFrom == null ? wall.Copy() : Screens.Merge(wallFrom, wall, disk); z.Place = disk.Place; z.Save(lookHome); Rebase(wallFrom, disk); wallFrom = z; wall = null;
+            bool removingTeam = savedTeam.On && !teamDraft.On; if (wall == null && !removingTeam) return; var disk = Screens.TryLoad(lookHome); if (disk == null) throw new IOException("another program holds the list of screens. Try again in a moment."); var z = wall == null ? disk.Copy() : wallFrom == null ? wall.Copy() : Screens.Merge(wallFrom, wall, disk); if (!teamDraft.On) z.WithoutTeam(); if (wall == null && z.Same(disk)) return; z.Place = disk.Place; z.Save(lookHome); Rebase(wallFrom, disk); wallFrom = z; wall = null;
             if (string.Equals(Path.GetFullPath(lookHome).TrimEnd((char)92), Path.GetFullPath(Home).TrimEnd((char)92), StringComparison.OrdinalIgnoreCase)) Screens.Run(z.Any);
         }
         void SaveLook(string folder, string name)
@@ -582,30 +617,32 @@ namespace PanelApp
             Action<string> photo = delegate (string n) { using (var b = new Bitmap(form.ClientSize.Width, form.ClientSize.Height)) { using (var all = new Bitmap(form.Width, form.Height)) { form.DrawToBitmap(all, new Rectangle(0, 0, all.Width, all.Height)); var o = form.PointToScreen(Point.Empty); using (var g = Graphics.FromImage(b)) g.DrawImageUnscaled(all, form.Left - o.X, form.Top - o.Y); } b.Save(Path.Combine(folder, n + ".png")); } };
             Func<bool> on = () => form.live && form.link.Mark == form.saved.Mark; Look was = null;
             Action fits = delegate {
-                    int originalPage = form.page; form.page = 0; bool readyFits = true; int readySizes = 0;
+                    int originalPage = form.page; form.page = 0; bool teamFits = true; int teamSizes = 0; bool readyFits = true; int readySizes = 0;
                     var had = form.ClientSize; string keep = form.draft.Text(); form.draft.Put("turn", 0); float small = 1; int seenTabs = 0; string bad1 = null; var many = Displays.Pretend; SmallScreens.Pretend = () => new[] { SmallPretend("2017-2-25"), SmallPretend("20080411") }.ToList(); form.draft.Put("night", true); foreach (int count in new[] { 1, 3, 6 }) { Displays.Pretend = Enumerable.Range(0, count).Select(i => new Display { Id = "q" + i, Gdi = "q" + i, Name = "A monitor with a long name " + i, Area = new Rectangle(i * 1920, 0, 1920, 1080), Main = i == 0 }).ToList(); form.wall = new Screens(); foreach (var d in Displays.Pretend) form.wall.On.Add(d.Id); form.wall.Small[SmallPretend("2017-2-25").Id] = 90; form.wall.Window = true;
-                        foreach (var size in new[] { new Size(1420, 840), new Size(1920, 1001), new Size(1000, 700) }) { form.ClientSize = new Size(form.P(size.Width), form.P(size.Height)); form.Place(); for (int k = 0; k < 10; k++) for (int graph = 0; graph < (k == 2 || k == 5 ? 2 : 1); graph++) foreach (string rb in (k == 3 ? "gpu disk drives" : k == 2 && graph == 0 && count == 1 ? "disk plain scene" : "disk").Split((char)32)) { form.draft.Put("plain", rb == "plain" || rb == "scene"); if (form.draft.Plain) form.draft["picture"] = rb == "scene" ? "@sea" : ""; Sensors.PretendCards = 4; if (count > 1 && k != 4) continue; form.tab = k; form.readBox = rb; form.opened = graph == 0 ? null : k == 2 ? "flame_color" : "back"; form.Rebuild(); seenTabs++; if (form.sheetCount != 1) bad1 = bad1 ?? TabNames[k] + " needs another sheet";
+                        foreach (var size in new[] { new Size(1420, 840), new Size(1920, 1001), new Size(1000, 700) }) { form.ClientSize = new Size(form.P(size.Width), form.P(size.Height)); form.Place(); for (int k = 0; k < TabNames.Length; k++) for (int graph = 0; graph < (k == 2 || k == 5 ? 2 : 1); graph++) foreach (string rb in (k == 3 ? "gpu disk drives" : k == 2 && graph == 0 && count == 1 ? "disk plain scene" : "disk").Split((char)32)) { form.draft.Put("plain", rb == "plain" || rb == "scene"); if (form.draft.Plain) form.draft["picture"] = rb == "scene" ? "@sea" : ""; Sensors.PretendCards = 4; if (count > 1 && k != 4) continue; form.tab = k; form.readBox = rb; form.opened = graph == 0 ? null : k == 2 ? "flame_color" : "back"; form.Rebuild(); seenTabs++; if (form.sheetCount != 1) bad1 = bad1 ?? TabNames[k] + " needs another sheet";
                             if (k == 0)
                             {
                                 readySizes++; var picker = Everything(form.body).OfType<Pick>().FirstOrDefault(x => x.Name == "layout"); var title = Everything(form.body).OfType<Label>().FirstOrDefault(x => x.Text == "Ready layout");
                                 readyFits &= picker != null && picker.Items.Count == 5 && title != null && TextRenderer.MeasureText(title.Text, title.Font).Width <= title.Width && TextRenderer.MeasureText(title.Text, title.Font).Height <= title.Height;
                                 foreach (var toggle in Everything(form.body).OfType<Flip>().Where(x => x.Name.StartsWith("show"))) readyFits &= TextRenderer.MeasureText(toggle.Text, toggle.Font).Width <= toggle.Width - form.P(44);
                             }
+                            if (k == 10) { teamSizes++; teamFits &= Everything(form.body).OfType<Pick>().Count(x => x.Name.StartsWith("teamProgram") && x.Items.Count == 5) == 4 && Everything(form.body).OfType<TextBox>().Count(x => x.Name.StartsWith("teamName") && x.MaxLength == 16) == 4 && Everything(form.body).OfType<Flip>().Any(x => x.Name == "teamOn") && form.sheetCount == 1; }
                             float now = form.fit; small = Math.Min(small, now);
                             foreach (var c in Everything(form.body)) if (c.Bottom > c.Parent.ClientSize.Height + 1 || c.Right > c.Parent.ClientSize.Width + 1) bad1 = bad1 ?? TabNames[k] + " in " + size + " with " + count + " screens: " + c.GetType().Name + " \"" + c.Text + "\" " + c.Bounds + " in " + c.Parent.ClientSize;
                             foreach (var g in Everything(form.body).Where(x => x.Name == "group").Concat(new Control[] { form.body })) { var kids = g.Controls.Cast<Control>().ToArray(); for (int i = 0; i < kids.Length; i++) for (int j = 0; j < i; j++) { var o = Rectangle.Intersect(kids[i].Bounds, kids[j].Bounds); if (o.Width > 1 && o.Height > 3) bad1 = bad1 ?? TabNames[k] + ": \"" + kids[i].Text + "\" lies on \"" + kids[j].Text + "\" " + o; } }
                             if (form.body.VerticalScroll.Visible || form.body.HorizontalScroll.Visible) bad1 = bad1 ?? TabNames[k] + " has a scroll bar"; if (size.Width == 1420 && (count == 1 || k == 4) || size.Width == 1000 && k != 0) photo("fit-" + size.Width + "-" + TabNames[k] + (graph == 1 ? "-graph" : "") + (k == 3 || rb != "disk" ? "-" + rb : "") + (k == 4 ? "-" + count : "")); notes.Add("  " + TabNames[k] + (graph == 1 ? " with the graph" : "") + (k == 4 ? " with " + count : "") + " in " + size.Width + "x" + size.Height + ": size " + now.ToString("0.00")); } } }
+                    check(teamFits && teamSizes == 3, "the AI team switch and all four program and name choices fit at the three usual sizes");
                     check(readyFits && readySizes == 3, "Ready layout, its five choices and every box label fit at all three usual sizes");
-                    check(bad1 == null, "every setting of all ten tabs is visible at once, without a scroll bar, in " + seenTabs + " cases, smallest size " + small.ToString("0.00") + (bad1 == null ? "" : ": " + bad1)); form.draft.Take(keep);
+                    check(bad1 == null, "every setting, including the AI team choices, is visible at once, without a scroll bar, in " + seenTabs + " cases, smallest size " + small.ToString("0.00") + (bad1 == null ? "" : ": " + bad1)); form.draft.Take(keep);
                     // A laptop with 1366 x 768 points at 150 percent has room for 910 x 450 of our units.
-                    string bad2 = null; int sheetsSeen = 0; form.MinimumSize = Size.Empty; form.ClientSize = new Size(form.P(910), form.P(450)); form.Place(); for (int k = 0; k < 10; k++) { form.tab = k; form.readBox = "disk"; form.opened = null; form.Rebuild(); if (form.fit < 0.75f || form.body.HorizontalScroll.Visible || form.body.VerticalScroll.Visible) bad2 = bad2 ?? TabNames[k] + " scrolls or has tiny letters";
+                    string bad2 = null; int sheetsSeen = 0; form.MinimumSize = Size.Empty; form.ClientSize = new Size(form.P(910), form.P(450)); form.Place(); for (int k = 0; k < TabNames.Length; k++) { form.tab = k; form.readBox = "disk"; form.opened = null; form.Rebuild(); if (form.fit < 0.75f || form.body.HorizontalScroll.Visible || form.body.VerticalScroll.Visible) bad2 = bad2 ?? TabNames[k] + " scrolls or has tiny letters";
                         for (int j = 0; j < form.sheetCount; j++)
                         {
                             if (j > 0) form.Press("sheetNext"); sheetsSeen++;
                             if (form.sheet != j) bad2 = bad2 ?? TabNames[k] + " cannot reach sheet " + j;
                             foreach (var c in Everything(form.body).Where(x => x.Visible)) if (c.Left < 0 || c.Top < 0 || c.Bottom > c.Parent.ClientSize.Height + 1 || c.Right > c.Parent.ClientSize.Width + 1) bad2 = bad2 ?? TabNames[k] + " cuts off " + c.Text;
                         }
-                        for (int j = form.sheetCount - 1; j > 0; j--) form.Press("sheetPrevious"); if (form.sheet != 0) bad2 = bad2 ?? TabNames[k] + " cannot go back"; if (k == 3 || k == 4) photo("fit-small-" + TabNames[k]); if (k == 0 && !Everything(form.body).OfType<Pick>().Any(x => x.Name == "layout" && x.Visible)) bad2 = bad2 ?? "Ready layout is missing from the first sheet"; if (form.apply.Bottom > form.side.Height || form.side.Bottom > form.ClientSize.Height) bad2 = bad2 ?? "Apply is not visible"; }
+                        for (int j = form.sheetCount - 1; j > 0; j--) form.Press("sheetPrevious"); if (form.sheet != 0) bad2 = bad2 ?? TabNames[k] + " cannot go back"; if (k == 3 || k == 4 || k == 10) photo("fit-small-" + TabNames[k]); if (k == 0 && !Everything(form.body).OfType<Pick>().Any(x => x.Name == "layout" && x.Visible)) bad2 = bad2 ?? "Ready layout is missing from the first sheet"; if (form.apply.Bottom > form.side.Height || form.side.Bottom > form.ClientSize.Height) bad2 = bad2 ?? "Apply is not visible"; }
                     check(bad2 == null && sheetsSeen >= 10, "on a small laptop every row is reachable without scrolling, across " + sheetsSeen + " sheets" + (bad2 == null ? "" : ": " + bad2)); form.page = originalPage;
                     form.wall = null; form.opened = null; Displays.Pretend = null; SmallScreens.Pretend = null; form.ClientSize = had; form.Place(); form.tab = 3; form.readBox = "disk"; form.Rebuild(); if (form.body.VerticalScroll.Visible) check(false, "the scroll bar goes away again");
                     using (var hold = new ManualResetEvent(false)) { var real = AskDrives; try { AskDrives = () => { hold.WaitOne(8000); return new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("Q", "Q:  sleepy") }; }; form.drivesAt = -100000; var took = System.Diagnostics.Stopwatch.StartNew(); form.Rebuild(); long ms = took.ElapsedMilliseconds; hold.Set(); for (int i = 0; i < 100 && !Everything(form.body).OfType<Pick>().Any(x => x.Items.Any(y => (y + "").Contains("sleepy"))); i++) { Application.DoEvents(); Thread.Sleep(20); } check(ms < 1500 && Everything(form.body).OfType<Pick>().Any(x => x.Items.Any(y => (y + "").Contains("sleepy"))), "a drive that sleeps does not hold up the window (" + ms + " ms) and appears when it is awake"); } finally { AskDrives = real; form.drivesAt = -100000; form.Rebuild(); } }
@@ -657,7 +694,7 @@ namespace PanelApp
                 // Placement help: boxes that are a little off come back in line, and nothing that is right is ever moved.
                 delegate {
                     var dice = new Random(7); int tries = 0, close = 0, right = 0, laps = 0, kept = 0, pages = 0, straight = 0, crooked = 0, worse = 0; string miss = "";
-                    foreach (int turn in new[] { 0, 2 }) for (int pg = 0; pg < Names.Length; pg++)
+                    foreach (int turn in new[] { 0, 2 }) for (int pg = 0; pg < Face.Pages; pg++)
                     {
                         var l = new Look(); l.Put("turn", turn); var area = new Size(l.W, l.H); var all = l.BoxesShown(pg); if (all.Length < 2) continue; pages++; if (Align.Tidy(all, area, 10).SequenceEqual(all)) kept++; else miss += " page " + pg + " turn " + turn;
                         for (int n = 0; n < 40; n++) for (int i = 0; i < all.Length; i++) { var off = all[i]; off.Offset(dice.Next(-4, 5), dice.Next(-4, 5)); var others = all.Where((r, q) => q != i).ToArray(); var got = Align.Move(off, others, area, 8); tries++; if (got == all[i]) right++; if (Math.Abs(got.X - all[i].X) <= 1 && Math.Abs(got.Y - all[i].Y) <= 1) close++; if (others.Any(o => o.IntersectsWith(got))) laps++; }
@@ -702,6 +739,24 @@ namespace PanelApp
                 delegate { if (part == "") fits(); form.tab = 4; form.Rebuild(); form.Turn(1); },
                 delegate { form.tab = 0; form.Rebuild(); }, delegate { check(form.page == 1 && form.link.Page == 0 && form.apply.Enabled, "an arrow only shows the page here, the screen waits for Apply"); photo("8-page2"); form.Turn(-1); form.tab = 4; form.Rebuild(); var mine = form.draft.Copy(); bool other = !mine.Same(form.normal) && form.reset.Enabled; form.Press("Back to default"); check(other && form.draft.Same(form.normal) && !form.saved.Same(form.normal) && form.apply.Enabled && !form.reset.Enabled, "one press puts everything back to default here, and it waits for Apply");
                     form.Undo(); check(form.draft.Same(mine) && form.apply.Enabled == !mine.Same(form.saved) && form.reset.Enabled, "Undo brings the own look back after that"); form.Press("Back to default"); check(form.Apply() && form.draft.Same(form.normal) && form.saved.Same(form.normal), "and Apply puts the default on the screen"); check(File.Exists(Path.Combine(folder, "looks", "Test look.ini")) || Directory.GetFiles(Path.Combine(folder, "looks")).Length > 0, "saved looks are kept"); }, delegate { }, delegate { check(on() && form.link.Turn == form.normal.Turn, "the display shows the default look"); photo("9-normal"); check(form.Strays == 0, "no key was taken"); },
+                delegate {
+                    form.Press("Style"); form.Press("AI team"); form.before.Clear();
+                    string file = Path.Combine(folder, TeamOptions.FileName); string beforeTeam = File.Exists(file) ? File.ReadAllText(file) : null;
+                    check(form.PageCount == 6 && !form.Find<Flip>("teamOn").On && form.savedTeam.Accept(6) == 0, "the AI page starts off and the remote has six pages");
+                    form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<Pick>("teamProgram0").Choose(1); form.Find<TextBox>("teamName0").Text = "My helper";
+                    check(form.teamDraft.On && form.teamDraft.App[0] == 1 && form.teamDraft.Label[0] == "My helper" && form.PageCount == 6 && form.apply.Enabled && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam && form.link.Page == 0, "the switch, program and name all wait for Apply");
+                    form.Undo(); form.Undo(); form.Undo();
+                    check(!form.teamDraft.On && form.teamDraft.App[0] == 0 && form.teamDraft.Label[0] == "" && !form.Dirty && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam, "Undo takes the three choices back without saving them");
+                    form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<TextBox>("teamName0").Text = "My helper";
+                    check(form.Apply() && form.PageCount == 7 && TeamOptions.Load(folder).Label[0] == "My helper" && !File.ReadAllText(form.lookFile).Contains("My helper") && form.link.Page == 0, "Apply adds the page and keeps the name out of the look without turning the page");
+                    form.Turn(-1); check(form.page == TeamOptions.Page && form.link.Page == 0 && form.Apply(), "the arrow previews the seventh page until Apply");
+                }, delegate { }, delegate { },
+                delegate {
+                    bool shown = form.link.Page == TeamOptions.Page; form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Undo();
+                    check(shown && form.teamDraft.On && form.savedTeam.On && form.PageCount == 7 && form.link.Page == TeamOptions.Page, "Undo keeps the AI page on the screen");
+                    form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<TextBox>("teamName0").Text = ""; form.Apply();
+                }, delegate { }, delegate { },
+                delegate { check(form.PageCount == 6 && form.page == 0 && form.link.Page == 0 && !TeamOptions.Load(folder).On && RemoteLink.Load(form.pageFile) == 0, "switching off the page while it shows brings Main back"); form.before.Clear(); form.Press("Style"); },
                 delegate { form.ClientSize = new Size(1920, 1001); form.Place(); form.Invalidate(); }, delegate { photo("10-full-customize"); form.Edit(false); form.Place(); }, delegate { var b = form.Screen0; photo("11-full"); check(b.Width <= form.ClientSize.Width * 0.42 && Math.Abs(b.X + b.Width / 2 - form.ClientSize.Width / 2) < 3, "full screen keeps the picture small and in the middle: " + b + " in " + form.ClientSize);
                     var seen = new HashSet<int>(); for (int y = 60; y < 1000; y += 9) for (int x = 3; x < 1900; x += 9) seen.Add(form.Backing.Map.GetPixel(x, y).ToArgb()); check(seen.Count > 200, "the background has depth: " + seen.Count + " shades"); var arrow = form.left; using (var bit = new Bitmap(arrow.Width, arrow.Height)) { arrow.DrawToBitmap(bit, new Rectangle(0, 0, bit.Width, bit.Height)); check(bit.GetPixel(0, 0) == form.Backing.Map.GetPixel(arrow.Left, arrow.Top) && bit.GetPixel(bit.Width - 1, bit.Height - 1) == form.Backing.Map.GetPixel(arrow.Right - 1, arrow.Bottom - 1), "the arrows lie on the background without a square around them"); }
                     notes.Add("full screen: background made in " + form.Backing.BuildMs + " ms, one picture takes " + (form.paintTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, form.paints)).ToString("0.0") + " ms on average"); } };

@@ -112,13 +112,13 @@ namespace PanelApp
         // The old numbers have faded by now, so the flames may go there again.
         public bool HoldText;
         public void Release(int page) { if (HoldText || freed == null || freedPage != page) return; freed = null; Share(page, null); }
-        public bool[] Glass(int page) { Ready(page); return glass[page]; }
+        public bool[] Glass(int page) { if (page == TeamOptions.Page) return campGlass ?? (campGlass = new bool[W * H]); Ready(page); return glass[page]; }
 
         // The page without letters as the panel has it, so a number that changes knows what is behind it.
         readonly ushort[][] grounds = new ushort[Pages][];
         public ushort[] GroundOf(int page)
         {
-            Ready(page); if (grounds[page] != null) return grounds[page]; var o = new ushort[W * H]; var p = plain[page]; for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) { int c = p[y * cw + x]; o[At(x, y, turn)] = Rgb565(light == 100 ? c : ((c >> 16 & 255) * light / 100 << 16) | ((c >> 8 & 255) * light / 100 << 8) | (c & 255) * light / 100); } return grounds[page] = o;
+            if (page == TeamOptions.Page) return campGround ?? (campGround = new ushort[W * H]); Ready(page); if (grounds[page] != null) return grounds[page]; var o = new ushort[W * H]; var p = plain[page]; for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) { int c = p[y * cw + x]; o[At(x, y, turn)] = Rgb565(light == 100 ? c : ((c >> 16 & 255) * light / 100 << 16) | ((c >> 8 & 255) * light / 100 << 8) | (c & 255) * light / 100); } return grounds[page] = o;
         }
         // The panel knows only 32 steps of a color. A fine, fixed pattern between two steps keeps the sky of a picture free of stripes.
         void Fine(Bitmap b)
@@ -513,9 +513,9 @@ namespace PanelApp
             });
         }
 
-        public bool[] FireArea(int page) { Ready(page); return fire[page]; }
+        public bool[] FireArea(int page) { if (page == TeamOptions.Page) return CampMask; Ready(page); return fire[page]; }
         // The open strip along the bottom of the picture, and where it lies across the panel.
-        public bool[] Low(int page) { Ready(page); return low[page]; }
+        public bool[] Low(int page) { if (page == TeamOptions.Page) return CampMask; Ready(page); return low[page]; }
         public int LowFrom(int page) { return turn == 0 || turn == 3 ? 0 : ch - StripH; }
         public int LowTo(int page) { return turn == 0 || turn == 3 ? StripH : ch; }
         public bool Upright { get { return look.Upright; } }
@@ -525,6 +525,7 @@ namespace PanelApp
         public void Draw(Reading r, int page, bool flip, ushort[] o) { Draw(r, page, o); }
         public void Draw(Reading r, int page, ushort[] o)
         {
+            if (page == TeamOptions.Page) { TeamPicture(o, null); return; }
             Ready(page); g.CompositingMode = CompositingMode.SourceCopy; g.DrawImageUnscaled(back[page], 0, 0); g.CompositingMode = CompositingMode.SourceOver;
             Edge(r, page); marks = page == 0 ? new List<RectangleF>() : null; Page(r, page);
             g.Flush();
@@ -540,6 +541,7 @@ namespace PanelApp
         // The page without its text: a new page first shows its empty boxes, so an old and a new page are never seen together. Where flames belong nothing is changed.
         public void Bare(int page, ushort[] o)
         {
+            if (page == TeamOptions.Page) { Array.Clear(o, 0, o.Length); return; }
             Ready(page); var mask = fire[page]; var p = plain[page]; for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) { int i = At(x, y, turn), c = p[y * cw + x]; if (!mask[i]) o[i] = Rgb565(light == 100 ? c : ((c >> 16 & 255) * light / 100 << 16) | ((c >> 8 & 255) * light / 100 << 8) | (c & 255) * light / 100); }
         }
 
@@ -547,11 +549,13 @@ namespace PanelApp
         public void Burn(ushort[] picture, int page, bool flip, ushort[] o) { Burn(picture, page, o); }
         public void Burn(ushort[] picture, int page, ushort[] o)
         {
+            if (page == TeamOptions.Page) return;
             Ready(page); var mask = fire[page]; var g1 = glass[page]; var w = weak[page]; for (int i = 0; i < o.Length; i++) if (mask[i]) { int n = from[i]; o[i] = picture == null || n < 0 ? g1[i] ? FireLoop.GlassGround : FireLoop.Ground : FireLoop.Shade(picture[n] & 255, n % W, n / W, w[i], g1[i]); }
         }
         // Newest flames for the open strip only, with the soft shutter.
         public void Strip(FireLoop f, double seconds, int page, ushort[] o)
         {
+            if (page == TeamOptions.Page) { Campfires(f, seconds, o, null); return; }
             Ready(page); var g1 = glass[page]; var w = weak[page]; foreach (int i in lowAt[page]) { int n = from[i], x = n % W, y = n / W; o[i] = FireLoop.Shade(f.One(seconds, x, y), x, y, w[i], g1[i]); }
         }
 

@@ -1,7 +1,7 @@
 // Command line, main loop and self-tests.
 //   PanelApp.exe --bake                         simulates the fire and saves it as fire.loop (once)
 //   PanelApp.exe --selftest
-//   PanelApp.exe --preview FILE.png [--page 0..4] [--demo] [--at SECONDS]
+//   PanelApp.exe --preview FILE.png [--page 0..6] [--demo] [--at SECONDS]
 //   PanelApp.exe --simulate SECONDS [--speed BYTES_PER_SECOND] [--fault gen31|partial|block|gone|busy] [--at WRITE] [--count N] [--shots FOLDER]
 //   PanelApp.exe --stop                         asks a running panel app to finish
 //   PanelApp.exe --panel                        real panel; refused unless settings.ini says allow_real_panel=true
@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.24.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.25.0.0")]
 
 namespace PanelApp
 {
@@ -157,7 +157,8 @@ namespace PanelApp
                 int cards = int.Parse(Arg(a, "--cards", "0")); if (Array.IndexOf(a, "--demo") >= 0) { r = Reading.Demo(); if (cards > 0) { r.Cards = Card.Pretend(cards); r.Cards[r.Main = Card.Best(r.Cards)].To(r); } }
                 else using (var s = new Sensors(Get("network", "Ethernet"))) { Thread.Sleep(4000); r = s.Read(); }
                 var heat = Arg(a, "--temps", "").Split(new[] { (char)44 }); if (heat.Length == 2) { r.CpuTemp = double.Parse(heat[0]); r.GpuTemp = double.Parse(heat[1]); }
-                face.Draw(r, page, flip, o); var pic = new ushort[o.Length]; if (fire != null) fire.At(double.Parse(Arg(a, "--at", "3")), pic); face.Burn(fire == null ? null : pic, page, flip, o); if (fire != null) face.Glowing(double.Parse(Arg(a, "--at", "3")) + 18, page, o);
+                if (page == TeamOptions.Page) { DateTime now = DateTime.UtcNow; face.CampClock = now; face.CampPreview = Array.IndexOf(a, "--demo") >= 0 ? TeamView.Demo(now, 4, false) : new TeamView(TeamOptions.Load(lookHome)); }
+                face.Draw(r, page, flip, o); var pic = new ushort[o.Length]; if (fire != null) fire.At(double.Parse(Arg(a, "--at", "3")), pic); face.Burn(fire == null ? null : pic, page, flip, o); if (page == TeamOptions.Page) face.Campfires(fire, double.Parse(Arg(a, "--at", "3")), o, null); if (fire != null) face.Glowing(double.Parse(Arg(a, "--at", "3")) + 18, page, o);
                 Save(o, look.Turn, a[1]);
             }
             return 0;
@@ -414,11 +415,11 @@ namespace PanelApp
             timeBeginPeriod(1);     // short, even pauses
             // Leaving: the panel is let go first, then the sensors.
             int light = look.BrightnessAt(DateTime.Now); Face face = new Face(resting ? UsbRest.Dark(look) : look, light); Sender.DarkText = face.DarkText;
-            using (var side = new Side(rests, watch, resting)) using (var remote = remoteName == null ? null : new RemoteLink(remoteName)) using (var feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000)) try
+            using (var side = new Side(rests, watch, resting)) using (var remote = remoteName == null ? null : new RemoteLink(remoteName) { Folder = lookHome ?? Home }) using (var feed = new SensorFeed(delegate { return new Sensors(adapter); }, 1000, 30000)) try
             {
                 // held: where the screen shows flames that stay as they are during a change. bare: the change is still at the empty boxes.
                 var held = new bool[Proto.W * Proto.H]; var empty = new ushort[Proto.W * Proto.H]; bool bare = false; Action hold = null;
-                var frame = new ushort[Proto.W * Proto.H]; var gaps = new bool[frame.Length]; var strip = new bool[frame.Length]; bool changed = false; long changing = 0, changedAt = 0; var picture = new ushort[frame.Length]; double pace = 0, fireTime = 0; long fireClock = 0; int spot = 0, page = order[0]; long freeAt = 0, nextRead = 0, pageUntil = 5000 + pageMs;
+                var frame = new ushort[Proto.W * Proto.H]; var gaps = new bool[frame.Length]; var strip = new bool[frame.Length]; bool changed = false; long changing = 0, changedAt = 0; var picture = new ushort[frame.Length]; double pace = 0, fireTime = 0; long fireClock = 0; long nextCamp = 0; double campTime = 0; TeamOptions teamSeen = TeamFeed.View.Options; int spot = 0, page = teamSeen.Accept(order[0]); long freeAt = 0, nextRead = 0, pageUntil = 5000 + pageMs;
                 long swiftAt = -1; var comeback = new Comeback(); bool swiftCame = false; long pinUntil = -1, quietUntil = Sender.Direct && ScreenReset.Often(Path.Combine(Home, "reset.txt"), DateTime.UtcNow) ? clock.ElapsedMilliseconds + 600000 : -1; if (quietUntil > 0) Log("The screen froze more than once in the last ten minutes. The numbers go on, and the flames hold still for ten minutes."); double pinAim = double.NaN; bool pinned = false; int top = effort, calm = Math.Min(top, look.Num("flame_load_games")); bool game = false; long nextNote = 10000, notedAt = 0, notedBytes = 0, notedPictures = 0;
                 bool full = false; var picks = new Picks(); var load = new HardWork(); var limits = new Limits(limitFile); long drops = 0, goodAt = 0; var lost = new Lost(); long nextPlug = 0, nextHung = 0, settleUntil=120000, settleBytes=0; int previousPlug=-1; bool hungNoted = false, workedNoted = false; int napsSeen = Thread.VolatileRead(ref naps); int turn = TurnMs, every = 400 / TurnMs;                                     // milliseconds
                 // Called while the old page is still known. In the middle of another change only what was flames before and after is certain.
@@ -466,7 +467,12 @@ namespace PanelApp
                     }
                     // The page only changes when it is picked on the remote. (A recording for the preview turns pages by the clock.)
                     int next = remote == null ? -1 : remote.Picked(); if (pageMs > 0 && start >= pageUntil) { spot = (spot + 1) % order.Length; next = order[spot]; pageUntil += pageMs; }
-                    next = picks.Now(next, start); if (next >= 0 && next != page) { Log("Page " + next + " was picked."); hold(); page = next; changed = true; changing = Math.Max(1, start); changedAt = start; nextRead = start; if (pageFile != null) { int keep = page; ThreadPool.QueueUserWorkItem(delegate { RemoteLink.Save(pageFile, keep); }); } }
+                    next = picks.Now(next, start);
+                    var teamNow = TeamFeed.View.Options;
+                    if (next == TeamOptions.Page && !teamNow.On) next = -1;
+                    if (page == TeamOptions.Page && !teamNow.On) next = 0;
+                    if (teamSeen != teamNow) { teamSeen = teamNow; if (page == TeamOptions.Page && teamNow.On) { hold(); Array.Clear(held, 0, held.Length); changed = whole = true; changing = Math.Max(1, start); changedAt = start; nextRead = start; } }
+                     if (next >= 0 && next != page) { Log("Page " + next + " was picked."); hold(); if (page == TeamOptions.Page || next == TeamOptions.Page) Array.Clear(held, 0, held.Length); page = next; changed = true; changing = Math.Max(1, start); changedAt = start; nextRead = start; if (pageFile != null) { int keep = page; ThreadPool.QueueUserWorkItem(delegate { RemoteLink.Save(pageFile, keep); }); } }
                     if (start >= nextRead && (changing == 0 || changed || start - changedAt > 3000))      // the readings wait for a change to be complete, it takes about a second
                     {
                         nextRead = start + 1000;
@@ -475,6 +481,7 @@ namespace PanelApp
                         if (full != fullWas) Log(full ? "A game fills the screen. The flames use less of the USB port." : "No game any more.");
                         if (game != was && !full) Log(game ? "The graphics card works hard. The flames use less of the USB port." : "The graphics card is calm. Full flames.");
                         { var seenNow = feed.Latest; oldest = Math.Max(oldest, (DateTime.Now - seenNow.Time).TotalMilliseconds); if (start > 6000 && !seenNow.CpuLoad.HasValue) missing++; } face.HoldText = sender.Settling || (sender.FireResting && !pinned);
+                        if (page == TeamOptions.Page) { face.CampDark = resting; nextCamp = 0; }
                         face.Draw(feed.Latest, page, flip, frame); freeAt = start + 350; if (changed) { freeAt = 0; face.Release(page); }
                     }
                     // Where a number was a moment ago, the flames come back once the old number has faded.
@@ -514,7 +521,7 @@ namespace PanelApp
                     if (sender.Connected) hungNoted = false;
                     if (!workedNoted && useGap && own == "" && start > 20000 && sender.Connected && !sender.NeedsAll) { workedNoted = true; ScreenReset.Worked(Path.Combine(Home, "reset.txt"), DateTime.UtcNow); }
                     if (useGap && previousPlug!=2 && (start>=settleUntil && sender.Row >= 4 || (start>=settleUntil || early) && sender.Gone) && !resetAsked && !swiftNow && AskReset()) { resetAsked = true; Log((sender.Gone ? "The screen stopped working for Windows, and more tries would not help." : "Four failures in a row.") + " Asking Windows to reset the screen."); continue; }
-                    var area = face.FireArea(page); var low = face.Low(page); int s0 = face.LowFrom(page), s1 = face.LowTo(page); bool all = sender.NeedsAll || changed || (changing == 0 && Turns++ % every == 0);
+                    bool camp = page == TeamOptions.Page; var area = face.FireArea(page); var low = face.Low(page); int s0 = face.LowFrom(page), s1 = face.LowTo(page); bool all = sender.NeedsAll || changed || (changing == 0 && Turns++ % every == 0);
                     // New settings while the flames rest after a dropout: then nobody renews the strip, so it is painted with the rest, as a still.
                     if (changing == 0) whole = false; bool still = whole && !changed && sender.FireResting;
                     // In a game with a weak connection too little gets through for moving flames. Until v0.13.10 only the sending stopped while they went on in the picture, so patches of many moments
@@ -522,7 +529,21 @@ namespace PanelApp
                     // So the flames stand still at one moment, and twenty good seconds must pass before they move again.
                     if (Pin && fire != null && game && sender.Thrifty && (sender.FireResting || sender.Spells)) pinUntil = start + 20000; if (hurried && fire != null) pinUntil = Math.Max(pinUntil, shortUntil); bool quiet = start < quietUntil; if (quiet && fire != null) pinUntil = Math.Max(pinUntil, quietUntil);
                     bool pin = fire != null && (game || hurried || quiet) && start < pinUntil && changing == 0 && !changed; if (start >= pinUntil || !game && !hurried && !quiet) pinAim = double.NaN; if (pin && !pinned) all = true;
-                    if (fire != null && !still)
+                    if (camp)
+                    {
+                        // The team uses the existing fire material even in a still style.
+                        // With motion off its working fires hold a single picture.
+                        if (start >= nextCamp || changed)
+                        {
+                            if (!pin && !still && (changing == 0 || changed) && fire != null && effort > 0 && !sender.FireResting)
+                                campTime += Math.Min(150, Math.Max(0, start - fireClock)) / 1000.0 * (game ? speedInGames : speed) / 100.0;
+                            fireClock = start; nextCamp = start + 95;
+                            face.Campfires(resting ? null : flames, campTime, frame, null); Pictures++;
+                        }
+                        if (fire == null || effort == 0 || resting) area = low = none;
+                        pinned = pin;
+                    }
+                    else if (fire != null && !still)
                     {
                         // Flames move as fast as this panel can follow. The pace glides, so a change is never seen as a jump.
                         double want = fixedPace > 0 ? fixedPace : Math.Max(0.7, Math.Min(1.4, sender.Throughput / 165000)) * (game ? speedInGames : speed) / 100;
@@ -536,14 +557,14 @@ namespace PanelApp
                     }
                     else if (changed) face.Burn(null, page, flip, frame);
                     // Embers rise from the flames to the top. They wait whenever something matters more: a new page, trouble with the connection, little time.
-                    bool free = fire != null && effort > 0 && !still && !changed && changing == 0 && !pin && !hurried && !quiet && sender.Connected && !sender.NeedsAll && !sender.FireResting && !sender.Careful && !sender.Spells, glow = free && embers > 0;
+                    bool free = fire != null && effort > 0 && !still && !changed && changing == 0 && !pin && !hurried && !quiet && sender.Connected && !sender.NeedsAll && !sender.FireResting && !sender.Careful && !sender.Spells, glow = !camp && free && embers > 0;
                     if (glow) { if (glowW != (look.Upright ? 320 : 480)) { glowW = look.Upright ? 320 : 480; ember = new Embers(glowW, 800 - glowW, embers, 7); } int alight = ember.Fill(fireTime, dots); face.Sparks(dots, game ? alight * 3 / 5 : alight, page, frame, sparks); }
                     sender.SparksAway(frame, area, !glow);
                     double sinceGlow = Math.Min(200, start - glowAt) / 1000.0; glowAt = start;
                     var lit = fire != null && !resting ? face.Lamps(page, frame, glowing / 100.0, game) : null; lampsNow = lit; sender.Lit = lit == null ? null : lit.Mask;
                     lastFrame = frame; lastPage = page; if (remote != null) { var seen = frame; if (glow) Face.With(sparks, frame, seen = withEmbers); remote.Publish(seen, page, sender.Connected, look.Turn, mark); }
                     // A new page goes out in quick portions, so another press is noticed at once. Until it is complete only the strip counts as fire.
-                    if (changed) { changed = false; bare = !sender.NeedsAll; if (fire == null || still) Array.Clear(held, 0, held.Length); }
+                    if (changed) { changed = false; bare = !sender.NeedsAll; if (camp || fire == null || still) Array.Clear(held, 0, held.Length); }
                     // First the old page makes room for the empty boxes of the new one, then its numbers appear. The owner saw two pages mixed for seconds, while it went from left to right in one go.
                     if (changing > 0)
                     {
@@ -551,12 +572,19 @@ namespace PanelApp
                         for (int i = 0; i < strip.Length; i++) strip[i] = held[i] && (low[i] || bare && !area[i] && sender.Glass[i]);
                     }
                     // While the graphics card works hard, or after trouble, one block a turn is enough: about 40 KB/s, and the flames wait.
-                    bool easy = game || sender.Gentle && !sender.Spells; int portion = easy ? 2000 : 20000; long b0 = sender.BytesSent; bool ok = changing > 0 || sender.NeedsAll || !Fades || hurried ? changing > 0 ? sender.Step(bare ? empty : frame, still ? none : strip, portion, true) : sender.Step(frame, still ? none : area, 1800) : sender.Numbers(frame, pin && !sender.Settling ? none : area, sender.Careful ? 1 : game ? fadeInGames : fade, game && restInGames || sender.Careful ? 2600 : 3600); if (changing > 0 && ok && sender.Done && bare) bare = false; else if (changing > 0 && ok && sender.Done) { changing = 0; sender.Recheck(); if (start > 4000) PageChange = Math.Max(PageChange, clock.ElapsedMilliseconds - changedAt); } if (start > 4000) { if (Steady0 == 0) Steady0 = start; Steady1 = start; TextBytes += sender.BytesSent - b0; }
+                    bool easy = game || sender.Gentle && !sender.Spells; int portion = easy ? 2000 : 20000; long b0 = sender.BytesSent; bool ok = changing > 0 || sender.NeedsAll || !Fades || hurried ? changing > 0 ? sender.Step(bare ? empty : frame, still ? none : strip, portion, true) : sender.Step(frame, still ? none : area, 1800) : sender.Numbers(frame, pin && !camp && !sender.Settling ? none : area, sender.Careful ? 1 : game ? fadeInGames : fade, game && restInGames || sender.Careful ? 2600 : 3600); if (changing > 0 && ok && sender.Done && bare) bare = false; else if (changing > 0 && ok && sender.Done) { changing = 0; sender.Recheck(); if (start > 4000) PageChange = Math.Max(PageChange, clock.ElapsedMilliseconds - changedAt); } if (start > 4000) { if (Steady0 == 0) Steady0 = start; Steady1 = start; TextBytes += sender.BytesSent - b0; }
                     if (ok && sender.Thrifty) sender.Renew();
                     if (ok && glow) { b0 = sender.BytesSent; sender.Sparks(sparks, frame, area, sender.Flowing ? 2 : game ? 4 : sparks.Length); if (start > 4000) SparkBytes += sender.BytesSent - b0; }
                     // The glow of borders and titles comes after the numbers. In a game it gets less.
                     long glowFrom = clock.ElapsedMilliseconds; if (ok && free && lit != null) sender.Glow(lit, sinceGlow, game ? 13 : 8, game ? glowInGames : glowRate, sender.Flowing ? 0 : 3000); /* while a big number changes the glow waits, that time belongs to the numbers and the flames */ int glowMs = (int)(clock.ElapsedMilliseconds - glowFrom);
-                    if (ok && fire != null && effort > 0 && changing == 0 && !pin && sender.RoomForFire())
+                    if (camp && ok && fire != null && effort > 0 && changing == 0 && !pin && !still && !hurried && !quiet && !sender.FireResting && !sender.NeedsAll && sender.Fading == 0 && sender.RoomForFire())
+                    {
+                        // The four fires occupy separate parts of the picture. The tile
+                        // sender reaches them without sending the space between cards.
+                        int room = turn * effort / 100 - (int)(clock.ElapsedMilliseconds - start);
+                        if (room > 2) { b0 = sender.BytesSent; sender.Fire(frame, area, Math.Min(room, game ? 14 : 30)); if (start > 4000) StripBytes += sender.BytesSent - b0; }
+                    }
+                    else if (!camp && ok && fire != null && effort > 0 && changing == 0 && !pin && sender.RoomForFire())
                     {
                         if (all)
                         {
@@ -569,7 +597,7 @@ namespace PanelApp
                         b0 = sender.BytesSent; if (left > 2) sender.Moves(frame, low, s0, s1, left); if (start > 4000) StripBytes += sender.BytesSent - b0;
                     }
                     var pretend = link as SimPanel;
-                    if (pretend != null && start > 4000 && Pictures % 23 == 0)   // now and then only, because looking takes time that a real panel would not lose
+                    if (!camp && pretend != null && start > 4000 && Pictures % 23 == 0)   // now and then only, because looking takes time that a real panel would not lose
                     {
                         // How far the panel is from perfectly smooth video, in brightness steps out of 63, flames below the cards only.
                         if (fire != null) { double seen = fireTime + pace * (clock.ElapsedMilliseconds - start) / 1000.0; fire.At(seen, picture); face.Burn(picture, page, flip, frame); face.Strip(fire, seen, page, frame); if (glow) { int alight = ember.Fill(seen, dots); face.Sparks(dots, game ? alight * 3 / 5 : alight, page, frame, sparks); } }
@@ -600,7 +628,7 @@ namespace PanelApp
                 // A memory test can take the last bit of memory for a moment. The picture stays as it is, and this waits until there is some again.
                 catch (OutOfMemoryException) { if (++tight > 240) throw; Thread.Sleep(250); changed = true; changing = Math.Max(1, clock.ElapsedMilliseconds); changedAt = changing; nextRead = 0; if (tight == 1) sender.Shaken(); if (clock.ElapsedMilliseconds - tightSaid > 60000) { tightSaid = clock.ElapsedMilliseconds; try { Log("The memory of this PC was full for a moment. Fire Panel waits and goes on."); } catch (OutOfMemoryException) { } } } }
             }
-            finally { var pretend = link as SimPanel; if (pretend != null && lastFrame != null) { LastWrong = 0; WholeWrong = 0; for (int i = 0; i < lastFrame.Length; i++) if (Math.Abs(((pretend.Screen[i] >> 5) & 63) - ((lastFrame[i] >> 5) & 63)) > 3) WholeWrong++; var m = face.FireArea(lastPage); for (int i = 0; i < lastFrame.Length; i++) if (!m[i] && !sender.Sparked[i] && !(sender.Lit != null && sender.Lit[i]) && pretend.Screen[i] != lastFrame[i]) LastWrong++; } face.Dispose(); if (darkAtEnd && sender.Rest()) Log("Windows is closing. The screen is off."); sender.Stop(); finished.Set(); timeEndPeriod(1); if (remoteName != null) using (var bye = new RemoteLink(remoteName)) bye.Leaving(); }
+            finally { var pretend = link as SimPanel; if (pretend != null && lastFrame != null) { LastWrong = 0; WholeWrong = 0; for (int i = 0; i < lastFrame.Length; i++) if (Math.Abs(((pretend.Screen[i] >> 5) & 63) - ((lastFrame[i] >> 5) & 63)) > 3) WholeWrong++; var m = face.FireArea(lastPage); for (int i = 0; i < lastFrame.Length; i++) if (!m[i] && !sender.Sparked[i] && !(sender.Lit != null && sender.Lit[i]) && pretend.Screen[i] != lastFrame[i]) LastWrong++; } face.Dispose(); if (darkAtEnd && sender.Rest()) Log("Windows is closing. The screen is off."); sender.Stop(); finished.Set(); timeEndPeriod(1); if (TeamFeed.On) TeamFeed.Stop(); if (remoteName != null) using (var bye = new RemoteLink(remoteName)) bye.Leaving(); }
             return sender;
         }
     }
@@ -898,6 +926,7 @@ namespace PanelApp
         // Other people's PCs: parts that are missing, changed or crash, reports without anything personal, and updates that can go back.
         static void Others()
         {
+            TeamChecks.States(Check);
             string home = Path.Combine(Path.GetTempPath(), "firepanel-care-" + Guid.NewGuid().ToString("N").Substring(0, 8)), bad = ""; Directory.CreateDirectory(home); var say = new List<string>(); long now = 0; var clock = Pc.Clock; var time = Guard.Now; var at = new DateTime(2027, 1, 5, 12, 0, 0, DateTimeKind.Utc);
             try
             {
@@ -1153,7 +1182,7 @@ namespace PanelApp
 
         static void Looks()
         {
-            ReadyLooks();
+            ReadyLooks(); TeamChecks.Drawing(Check);
             string bad = null; int texts = 0; var o = new ushort[Proto.W * Proto.H]; var all = Stats.All; var slots = new[] { "fps1", "lat1", "cpu0", "cpu1", "cpu2", "cpu3", "cpu4", "gpu0", "gpu1", "gpu2", "gpu3", "gpu4", "ram1", "ram2", "net1", "net2", "disk1", "disk2" };
             for (int n = 0; n < all.Count * 4; n++)
             {
@@ -1584,7 +1613,9 @@ namespace PanelApp
                 bool quiet = display.Picked() == -1 && !remote.DisplayRunning; remote.Pick(3); bool once = display.Picked() == 3 && display.Picked() == -1; remote.Pick(9); bool odd = display.Picked() == -1;
                 remote.Here(); display.Publish(pic, 3, true); remote.Picture(got); Check(quiet && once && odd, "the page changes once per press and never by itself"); Check(remote.DisplayRunning && remote.Connected && remote.Page == 3 && Same(pic, got), "the remote shows the same picture as the display");
                 bool calm = !display.RestartAsked() && remote.RestartTaken; remote.AskRestart(); bool open = !remote.RestartTaken, one = display.RestartAsked() && !display.RestartAsked() && remote.RestartTaken; remote.AskRestart(); using (var next = new RemoteLink(name)) Check(calm && open && one && !next.RestartAsked(), "a restart is asked for once per press, and the next copy does not do it again");
-                display.Leaving(); Check(!remote.DisplayRunning, "the remote notices when the display stops");
+                string here = Path.GetTempPath(); bool unknown = !remote.Elsewhere(here); display.Folder = here; bool same = !remote.Elsewhere(here) && !remote.Elsewhere(here.TrimEnd('\\').ToUpperInvariant()), other = remote.Elsewhere(Path.Combine(here, "another copy"));
+                Check(unknown && same && other, "the remote of a second copy knows that the screen belongs to another folder");
+                display.Leaving(); Check(!remote.DisplayRunning && !remote.Elsewhere(Path.Combine(here, "another copy")), "the remote notices when the display stops");
             }
         }
         public static int Run()

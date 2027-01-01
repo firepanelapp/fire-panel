@@ -90,7 +90,7 @@ namespace PanelApp
     {
         public const string Name = @"Local\FirePanelRemote";
         const int Magic = 0x4C525046, Head = 64, Size = Head + Proto.W * Proto.H * 2;
-        // 0 magic, 4 picked page, 8 pick counter, 16 remote alive, 24 display alive, 32 page on the display, 36 screen connected, 40 orientation, 44 mark of the settings in use, 48 restarts asked for, 52 restarts taken
+        // 0 magic, 4 picked page, 8 pick counter, 16 remote alive, 24 display alive, 32 page on the display, 36 screen connected, 40 orientation, 44 mark of the settings in use, 48 restarts asked for, 52 restarts taken, 56 the folder of the settings in use, as a number
         readonly MemoryMappedFile map; readonly MemoryMappedViewAccessor view; readonly byte[] raw = new byte[Proto.W * Proto.H * 2]; int seen, restarts;
         [DllImport("kernel32.dll", EntryPoint = "GetTickCount64")] static extern ulong Ticks();
 
@@ -106,7 +106,7 @@ namespace PanelApp
         public int Picked()      // -1 when nothing new was picked
         {
             int n = view.ReadInt32(8); if (n == seen) return -1;
-            seen = n; int p = view.ReadInt32(4); return p >= 0 && p < Face.Pages ? p : -1;
+            seen = n; int p = view.ReadInt32(4); return p >= 0 && p <= TeamOptions.Page ? p : -1;
         }
         public void Publish(ushort[] frame, int page, bool connected) { Publish(frame, page, connected, 0, 0); }
         public void Publish(ushort[] frame, int page, bool connected, int turn, int mark)
@@ -117,6 +117,15 @@ namespace PanelApp
             Buffer.BlockCopy(frame, 0, raw, 0, raw.Length); Marshal.Copy(raw, 0, IntPtr.Add(view.SafeMemoryMappedViewHandle.DangerousGetHandle(), Head), raw.Length);
         }
         public void Leaving() { view.Write(24, 0UL); }
+        // A second copy of Fire Panel in another folder has settings of its own, and they never reach this screen. Its remote says so. (Happened to the owner twice on 31 December 2026.)
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetLongPathNameW(string name, System.Text.StringBuilder into, int size);
+        static int Number(string folder)
+        {
+            string f = Path.GetFullPath(folder).TrimEnd('\\'); var b = new System.Text.StringBuilder(2000); int n = GetLongPathNameW(f, b, b.Capacity); if (n > 0 && n < b.Capacity) f = b.ToString();
+            unchecked { uint h = 2166136261; foreach (char x in f.ToUpperInvariant()) h = (h ^ x) * 16777619; return h == 0 ? 1 : (int)h; }
+        }
+        public string Folder { set { int n = 0; try { n = Number(value); } catch (Exception) { } view.Write(56, n); } }
+        public bool Elsewhere(string folder) { int n = view.ReadInt32(56); if (n == 0 || !DisplayRunning) return false; try { return Number(folder) != n; } catch (Exception) { return false; } }
         public bool RestartAsked() { int n = view.ReadInt32(48); if (n == restarts) return false; restarts = n; view.Write(52, n); return true; }
 
         // Used by the remote.
@@ -128,7 +137,7 @@ namespace PanelApp
         public bool Connected { get { return view.ReadInt32(36) == 1; } }
         public int Turn { get { return Math.Max(0, Math.Min(3, view.ReadInt32(40))); } }
         public int Mark { get { return view.ReadInt32(44); } }
-        public int Page { get { return Math.Max(0, Math.Min(Face.Pages - 1, view.ReadInt32(32))); } }
+        public int Page { get { return Math.Max(0, Math.Min(TeamOptions.Page, view.ReadInt32(32))); } }
         public void Picture(ushort[] into)
         {
             Marshal.Copy(IntPtr.Add(view.SafeMemoryMappedViewHandle.DangerousGetHandle(), Head), raw, 0, raw.Length); Buffer.BlockCopy(raw, 0, into, 0, raw.Length);
@@ -137,7 +146,7 @@ namespace PanelApp
         public void Dispose() { view.Dispose(); map.Dispose(); }
 
         // The picked page is kept in a small file, so it is still the same after a restart.
-        public static int Load(string file) { int p; try { return int.TryParse(string.Join("", Stamina.Lines(file)).Trim(), out p) && p >= 0 && p < Face.Pages ? p : 0; } catch (Exception) { return 0; } }
+        public static int Load(string file) { int p; try { return int.TryParse(string.Join("", Stamina.Lines(file)).Trim(), out p) && p >= 0 && p <= TeamOptions.Page ? p : 0; } catch (Exception) { return 0; } }
         public static void Save(string file, int page) { try { Stamina.Sure(file, page.ToString()); } catch (Exception) { } }
     }
 }

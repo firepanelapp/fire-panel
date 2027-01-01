@@ -27,7 +27,7 @@ using Microsoft.Win32;
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Fire Panel Setup")]
 [assembly: AssemblyProduct("Fire Panel")]
-[assembly: AssemblyVersion("0.24.0.0")]
+[assembly: AssemblyVersion("0.25.0.0")]
 
 static class Setup
 {
@@ -496,7 +496,7 @@ static class Setup
         if (code == OtherOwner) return Conflict; if (code == -2 || code == Twice) return "An earlier setup is still at work. Wait a few minutes, then open this again."; if (code < 0 || code >= 512) { back(); return "Removing stopped early (" + code + "). Restart the PC, then open this again."; }
         StopApp(To); if (Test == "") try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) if (k != null) k.DeleteValue(RunName, false); } catch (Exception) { }
         if (present) {
-        var mine = Names("app").Where(n => settings || n != "settings.ini").ToList(); mine.AddRange(new[] { "setup.log", "reset.txt.ok", "spare\\settings.ini", "spare\\fire.loop", "spare\\settings.ini.new", "spare\\fire.loop.new" }); if (settings) mine.AddRange(new[] { "look.ini", "layout-own.ini", "layout-own.ini.new", "place.ini", "screens.ini", "page.txt", "remote.ini", "limits.txt", "panel.log", "panel.log.old", "reset.txt", "start.ini", "this-pc.ini", "problems.txt", "updates.ini", "settings.damaged.ini" });
+        var mine = Names("app").Where(n => settings || n != "settings.ini").ToList(); mine.AddRange(new[] { "setup.log", "reset.txt.ok", "spare\\settings.ini", "spare\\fire.loop", "spare\\settings.ini.new", "spare\\fire.loop.new" }); if (settings) mine.AddRange(new[] { "look.ini", "layout-own.ini", "layout-own.ini.new", "team.ini", "team.ini.new", "place.ini", "screens.ini", "page.txt", "remote.ini", "limits.txt", "panel.log", "panel.log.old", "reset.txt", "start.ini", "this-pc.ini", "problems.txt", "updates.ini", "settings.damaged.ini" });
         bool left = false;
         mine.AddRange(new[]{"offer.ini","count.ini","update.ini",PendingFile,NoTemp}); if (Full) { Os.AtSignIn(UpdateName, null); Os.AtSignIn(AgainName, null); } Settle(To, Names("app").Where(n => n != "settings.ini").Concat(new[] { "Fire Panel Setup.exe" }));
         var versionFolders = new List<string>();

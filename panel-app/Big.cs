@@ -33,6 +33,7 @@ namespace PanelApp
         // The page with its readings, in full brightness.
         public void Sheet(Reading r, int page, int[] o)
         {
+            if (page == TeamOptions.Page) { TeamPicture(null, o); return; }
             Bare(page); g.ResetTransform(); g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(bare, new Rectangle(0, 0, pw, ph), 0, 0, pw, ph, GraphicsUnit.Pixel); g.CompositingMode = CompositingMode.SourceOver; g.ScaleTransform(big, big); Edge(r, page); Page(r, page); g.Flush(); Take(canvas, o);
         }
         void Take(Bitmap b, int[] o) { var d = b.LockBits(new Rectangle(0, 0, pw, ph), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb); try { for (int y = 0; y < ph; y++) Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), o, y * pw, pw); } finally { b.UnlockBits(d); } }
