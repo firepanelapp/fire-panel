@@ -1,6 +1,6 @@
-version=0.25.1.0
-news=Easier to use: every page now has a button with its name in the remote. The AI team page shows in the preview as soon as you open its settings, and one press of Apply puts it on your screen.
-file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|6833E14A38D3A62E029182ED4B70D15E619B8B203E5D1F542257CBF7E791DA33|624128
-file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|1FF818CD378375D8156E21559E2A5C463E48570373B94398845993CE919DB184|855040
-file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|3E7336520CA81CB03E6DA749945555B1E3DEE1CC9424EF0CCF5B6372BA1A6359|864256
-sign=f8Y7R0BLjP9+FK1bAhlR4/fsykVG4QP1nloxpGkNSFODQ/er3TppudZN7EMrS1HaFofQWrKEP5U1uqKmogdnWTyua8+2Jp/CBhXp7lCixDLiEncvjJ2thTKtHaQyiS+XWlBIYlNigVs1xxCYn1nBj4QV38wm8qRV1nR0mdB8hKduC9EiamNhzQCopoEwgi80yB8mRjUDkqgUSXV7b2fmjWo9T+NiIRlqlkj3HBECqQZAd8f9HfXjtlY5Pba81eqfsY3S+oafwlhPncVjpw8OGi4PyErfI+DR1NyBsNffGmF/rWXSJs3t/VPKD0hqNwNzDN/Fg9PBPD4kfpOJHjTyisEn7Yl/8PXGn9pF2q24Ww6IZhzAB1jwNBag9xiMxlt4U9qQGycA8PyV/a3c/nLr9N/aWEAHCKJFSMQ0K2gxmTEIjPwT/6Rftzsm8jwKWyaxlkBgcPK5G0HzwRMjKvuqAHG5WRW31V/sqm3dCdiIDQ9rFMGaOYHEj0msL2jgQRJp
+version=0.25.2.0
+news=Fixes the 1% low FPS box, which could switch to two dashes in the middle of a game. This fix is in the frame counter, which only the installer can replace: download the new installer from the website and run it once.
+file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|0CEC795F572527F2D773876913680167350E16A8AFE28AD832175AA8D33672C5|625664
+file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|57C3096FC9E1FE59D7AB101E4F74A8B587EA394473562E68E5CDE1B507CA83A2|856576
+file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|E7E9999B25337686FA49D91A49C7CF9197FEEBDEEC840BCF9A6C6A63ECF1EB69|864768
+sign=iI3f77TUtWwyHlTlSJNUOi3oSCuQhXChIIpSxhYW/3hyz+ag3TIBWUtMdhQq9qeUPBJqoE7QbwtjxV0oS6LIlMfLe82Xc58TVVVBWaLAxtVDccSSX03Jzb52mFscYzgG4UfO4ROxc9k4KV86ywZSTQEpja80MY66GLgmJAlcokduwJcMbTHu+kpUa7g7tLutFfuGOQ//y83vzBax3jO6KsA4QiBQrHCl0Kv/HJOuoGNFqCwFJRt4Oa+mx67NCl+lV629S5JjlcSfBUe2sZ9tYgCIbYnH45oWIyz5kYlOWP9zBgGQ/3gxAyiJuKDtsDYDh2S3kF/JXoY+57z4ZXTXCSN4MM/7TOzrvb1MhF7PHblN8WAPY1xqNS6wvnITHYundFxlAuN1V6pp3iiR+aZ6NXv1vFlg7sZ7tBgaoOkNTBigpCA/T+R+B4M+4bDCVyQllvGRj60yUFdF5cYREg4i9Oi4xa8Je8lu4C7LipJWj+i48nJYoxK8wK3140qxYblE

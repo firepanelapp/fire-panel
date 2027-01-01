@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.25.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.25.2.0")]
 
 namespace PanelApp
 {
@@ -789,10 +789,15 @@ namespace PanelApp
             Check(FrameRates.Low(steady(100), now, 0) == 100 && FrameRates.Low(steady(1000), now, 0) == 100, "1% low: a steady game stays at 100 FPS");
             var uneven = steady(200); for (int i = 0; i < 100; i++) uneven[i] -= 300000; for (int i = 0; i < 50; i++) uneven[i] -= 500000;
             Check(FrameRates.Low(uneven, now, 0) == 20, "1% low: the two slowest frames take 40 and 60 ms, giving 20 FPS");
-            Check(FrameRates.Low(steady(99), now, 0) == null && FrameRates.Low(null, now, 0) == null && FrameRates.Low(steady(200), now, now - 9800000) == null && FrameRates.Low(steady(200), now + 11000000, 0) == null, "1% low: too few frames, a new game or an old last frame gives --");
+            Check(FrameRates.Low(steady(99), now, 0) == null && FrameRates.Low(null, now, 0) == null && FrameRates.Low(steady(200), now, now - 9800000) == null && FrameRates.Low(steady(200), now + 31000000, 0) == null, "1% low: too few frames, a new game or an old last frame gives --");
             var all = new Dictionary<uint, Dictionary<long, Queue<long>>>(); var surfaces = new Dictionary<long, Queue<long>>(); all[7] = surfaces;
             var history = steady(1001); for (int i = 0; i < 400; i++) history[i] -= 10000000;
             surfaces[1] = new Queue<long>(history); var other = new Queue<long>(); for (int i = 0; i <= 50; i++) other.Enqueue(now - (50 - i) * 200000L); surfaces[2] = other;
+            var mixed = steady(300); for (int i = 10; i < 290; i += 20) { long swap = mixed[i]; mixed[i] = mixed[i + 1]; mixed[i + 1] = swap; } mixed[150] = mixed[149];
+            var odd = FrameRates.Low(mixed, now, 0); Check(odd.HasValue && odd > 45 && odd <= 100, "1% low: frames out of order or reported twice do not switch the number off");
+            Check(FrameRates.Low(steady(300), now + 16000000, 0) == 100 && FrameRates.Low(steady(300), now - 200000, 0) == 100, "1% low: a batch of frames that comes late does not switch the number off");
+            var kept = new FrameRates.Keeper(); long s0 = kept.Since(5, now); bool first = kept.Keep(5, now, 80) == 80; kept.Since(0, now + 10000000); long s1 = kept.Since(5, now + 20000000);
+            Check(first && s1 == s0 && kept.Keep(0, now + 10000000, null) == null && kept.Keep(5, now + 30000000, null) == 80 && kept.Keep(5, now + 60000000, null) == null && kept.Since(6, now + 30000000) > s0 && kept.Keep(6, now + 30000000, null) == null, "1% low: a short gap keeps the last real value for five seconds, another game starts fresh");
             long[] winner; var rate = FrameRates.Fastest(all, 7, now, out winner); var firstLow = FrameRates.Low(winner, now, 0);
             var expired = steady(1001); expired[0] -= 2000000;
             Check(rate == 100 && firstLow < 100 && FrameRates.Low(expired, now, 0) == 100 && FrameRates.Fastest(all, 0, now, out winner) == null && winner == null && FrameRates.Fastest(all, 7, now + 31000000, out winner) == null, "1% low: one surface, ten seconds, unchanged one-second FPS and no desktop reading");

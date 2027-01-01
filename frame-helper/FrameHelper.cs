@@ -293,16 +293,15 @@ static class FrameHelper
         using (map) using (var v = map.CreateViewAccessor(0, Size))
             try
             {
-                if (Listen() != 0) return 5; int alone = 0, seq = 0; uint lastGame = 0; long gameSince = 0, lastReport = DateTime.UtcNow.ToFileTimeUtc(); long turned = Stopwatch.GetTimestamp();
+                if (Listen() != 0) return 5; int alone = 0, seq = 0; var keeper = new FrameRates.Keeper(); long turned = Stopwatch.GetTimestamp();
                 // If something in here hangs, end. The display starts this again within seconds. Seconds in which the whole PC slept do not count.
                 new Thread(delegate () { long last = Stopwatch.GetTimestamp(); int still = 0; while (true) { Thread.Sleep(1000); long now = Stopwatch.GetTimestamp(); bool even = now - last < 3 * Stopwatch.Frequency; last = now; if (now - Interlocked.Read(ref turned) < 5 * Stopwatch.Frequency) still = 0; else if (even && ++still >= 10) Process.GetCurrentProcess().Kill(); } }) { IsBackground = true }.Start();
                 while (alone < 60)      // turns, not time: after the PC slept for an hour nobody has been away
                 {
-                    if (ended) { ended = false; Quit(); lock (gate) { rounds.Clear(); shown.Clear(); lastGame = 0; lastReport = DateTime.UtcNow.ToFileTimeUtc(); } marking = false; Follow(0); Server(0); /* or the server of the game is not looked for again */ if (Listen() != 0) return 7; }      // listen again at once
+                    if (ended) { ended = false; Quit(); lock (gate) { rounds.Clear(); shown.Clear(); keeper = new FrameRates.Keeper(); } marking = false; Follow(0); Server(0); /* or the server of the game is not looked for again */ if (Listen() != 0) return 7; }      // listen again at once
                     uint pid = Game(); Follow(pid); long report = DateTime.UtcNow.ToFileTimeUtc();
-                    if (pid != lastGame || report < lastReport || report - lastReport > 3 * FrameRates.Second) gameSince = report < lastReport ? report : Math.Max(lastReport, report - FrameRates.Second);
-                    lastGame = pid; lastReport = report; double? low = null;
-                    var fps = pid == 0 ? null : ReportRate(pid, gameSince, out low) ?? lag.Rate; var late = fps.HasValue ? lag.Latency : null; uint far = Server(fps.HasValue ? pid : pid != 0 && pid == watched ? pid : 0); var bytes = Encoding.UTF8.GetBytes((far != 0 ? "net|Server|Game|" + far.ToString(CultureInfo.InvariantCulture) + "\n" : "") + (late.HasValue ? "lat|Frames|Game|" + F(late.Value) + "\n" : "") + (fps.HasValue ? "fps|Frames|Game|" + fps.Value.ToString("0.0", CultureInfo.InvariantCulture) + "\n" : "") + (fps.HasValue && low.HasValue ? "fpslow|Frames|Game|" + F(low.Value) + "\n" : "") + Usb());
+                        long gameSince = keeper.Since(pid, report); double? low = null;
+                    var fps = pid == 0 ? null : ReportRate(pid, gameSince, out low) ?? lag.Rate; low = keeper.Keep(pid, report, low); var late = fps.HasValue ? lag.Latency : null; uint far = Server(fps.HasValue ? pid : pid != 0 && pid == watched ? pid : 0); var bytes = Encoding.UTF8.GetBytes((far != 0 ? "net|Server|Game|" + far.ToString(CultureInfo.InvariantCulture) + "\n" : "") + (late.HasValue ? "lat|Frames|Game|" + F(late.Value) + "\n" : "") + (fps.HasValue ? "fps|Frames|Game|" + fps.Value.ToString("0.0", CultureInfo.InvariantCulture) + "\n" : "") + (fps.HasValue && low.HasValue ? "fpslow|Frames|Game|" + F(low.Value) + "\n" : "") + Usb());
                     v.Write(4, ++seq); Thread.MemoryBarrier(); v.Write(0, Magic); v.Write(8, (long)GetTickCount64()); v.Write(16, bytes.Length); v.WriteArray(20, bytes, 0, bytes.Length); Thread.MemoryBarrier(); v.Write(4, ++seq);
                     Interlocked.Exchange(ref turned, Stopwatch.GetTimestamp()); if (AppRuns()) alone = 0; else alone++; Thread.Sleep(1000);
                 }
