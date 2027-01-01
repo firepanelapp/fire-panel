@@ -82,7 +82,7 @@ namespace PanelApp
         // Somebody else changed the screens meanwhile, for example closed the window by hand. That goes into every remembered step, so an Undo never takes it back.
         void Rebase(Screens was, Screens now) { if (was == null || was.Same(now)) return; var all = before.ToArray(); before.Clear(); for (int i = all.Length - 1; i >= 0; i--) { var x = all[i].Split((char)1); if (x[2] != "") x[2] = Screens.Merge(was, now, Screens.Read(x[2])).Text(); before.Push(string.Join("\u0001", x)); } }
         void Change(Action what) { Remember(); what(); stale = true; Status(); }
-        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); teamDraft = x.Length > 6 ? TeamOptions.Read(x[6]) : savedTeam.Copy(); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; newCount = x[4] == "" ? null : x[4]; pendingOwn = x.Length > 5 && x[5] != "" ? x[5] : null; chosen = null; townNote = null; break; } stale = true; Rebuild(); }
+        void Undo() { string now = Snap(); while (before.Count > 0) { string t = before.Pop(); if (t == now) continue; var x = t.Split((char)1); draft.Take(x[0]); teamDraft = x.Length > 6 ? TeamOptions.Read(x[6]) : savedTeam.Copy(); newPlace = x[1] == "" ? null : x[1]; if (x[2] != "") wall = Screens.Read(x[2]); /* else no screen had been changed yet, and it is as it was */ if (wall != null && wallFrom != null && wall.Same(wallFrom)) wall = null; newMode = x[3] == "" ? null : x[3]; newCount = x[4] == "" ? null : x[4]; pendingOwn = x.Length > 5 && x[5] != "" ? x[5] : null; chosen = null; townNote = null; break; } stale = true; if (tab == 10) ShowTeam(); Rebuild(); }
         bool Apply() { if (!SaveLook()) return false; SendPage(); if (editing && (tab == 10 || tab == 4)) Rebuild(); return true; }
         bool SaveLook()
         {
@@ -344,7 +344,7 @@ namespace PanelApp
 
         void LayoutTab()
         {
-            if (page == TeamOptions.Page) { Head("AI team", "The cards make room for one to four programs by themselves."); Button("Choose the team", 14, 360, delegate { tab = 10; Rebuild(); }); at += 40; return; }
+            if (page == TeamOptions.Page) { Head("AI team", "The cards make room for one to four programs by themselves."); Button("Choose the team", 14, 360, delegate { tab = 10; ShowTeam(); Rebuild(); }); at += 40; return; }
             if (page == 0 && !draft.Upright)
                 Choice("Ready layout", Look.LayoutNames.Cast<object>().ToList(), draft.ReadyIndex(), PickLayout).Name = "layout";
             else Note("Ready layouts are for the wide Main page.");
@@ -382,11 +382,28 @@ namespace PanelApp
             string now = draft.Text(); if (miniFire != null && now == miniOf && (miniLit || fire == null)) return; if (miniFire != null) { miniFire.Dispose(); miniPlain.Dispose(); } miniOf = now; miniLit = fire != null; miniFire = Mini(false); miniPlain = Mini(true);
         }
 
+        // The AI team sheet shows its page in the picture, so one press of Apply brings it to the screen. Before, the picture stayed on Main and the button
+        // stayed grey when the page was switched on already. (Owner, 31 December 2026: "too confusing to apply".)
+        int teamFrom = -1;
+        void ShowTeam()
+        {
+            if (teamDraft.On) { if (page != TeamOptions.Page) { teamFrom = page; page = TeamOptions.Page; } }
+            else if (page == TeamOptions.Page) page = onScreen == TeamOptions.Page ? 0 : teamFrom >= 0 ? teamFrom : savedTeam.Accept(onScreen);
+            chosen = null; stale = true; nextDraw = 0; Invalidate(); Status();
+        }
+        // Whoever leaves the sheet without Apply sees the page from before again, so a later Apply for something else does not turn the page.
+        void LeaveTeam()
+        {
+            int was = page; if (teamFrom >= 0 && (!editing || tab != 10)) { if (page == TeamOptions.Page && Moved) page = teamFrom; teamFrom = -1; }
+            if (page == TeamOptions.Page && !savedTeam.On && !(editing && teamDraft.On)) page = savedTeam.Accept(onScreen);
+            if (page != was) { chosen = null; stale = true; nextDraw = 0; Invalidate(); if (editing) Status(); }
+        }
+
         void TeamTab()
         {
             Head("AI team");
             var enabled = Add(new Flip { Text = "AI team page", Name = "teamOn", On = teamDraft.On }, 14, 360, 32);
-            enabled.Changed += delegate { Change(delegate { teamDraft.On = enabled.On; }); }; at += 39;
+            enabled.Changed += delegate { bool filled = false; Change(delegate { teamDraft.On = enabled.On; if (enabled.On && !Testing && Array.TrueForAll(teamDraft.App, x => x == 0)) { teamDraft.Fill(); filled = true; } }); ShowTeam(); if (filled) Later(); }; at += 39;
             Add(new Label { Text = "Program", ForeColor = Text2, Font = SmallFont }, 14, 164, 22);
             Add(new Label { Text = "Your name (optional)", ForeColor = Text2, Font = SmallFont }, 186, 188, 22); at += 24;
             for (int i = 0; i < 4; i++)
@@ -399,7 +416,7 @@ namespace PanelApp
                 at += 42;
             }
             Note("A blank name uses the program name. Choose None to leave a place empty. Claude includes Claude Code and the desktop app.");
-            Note("Apply first. Then use the arrows to find AI team and press Apply to show it. The pages never turn by themselves.");
+            Note("The picture shows the page at once. Press Apply to screen and it is on your screen. To go back, choose Main with the arrows and apply that.");
             Head("What the fire means");
             Note("A flame means the program is open and a session file changed in the last three minutes. Embers mean an older change. Dark coals mean closed. Two dashes mean the time or activity is unknown.");
             Note("Every ten seconds Fire Panel checks running programs and file times only. It never opens chats or sends this information anywhere. A long quiet task can look like rest.");
@@ -412,7 +429,7 @@ namespace PanelApp
             var a = Add(new Push { Text = "With flames", Shot = miniFire, Lit = !plain, Name = "With flames" }, 14, 176, 144); a.Click += delegate { Change(delegate { draft.Put("plain", false); draft.Put("flames", true); }); Rebuild(); };
             var c = Add(new Push { Text = "Plain", Shot = miniPlain, Lit = plain, Name = "Plain" }, 198, 176, 144); c.Click += delegate { Change(delegate { draft.Put("plain", true); }); opened = null; Rebuild(); }; at += 150;
             Note(plain ? "Plain: no flames and nothing that moves. Pick a color or a picture under Background." : "With flames: moving flames behind the boxes. Plain: a still color or picture that you choose.");
-            Button("AI team", 14, 360, delegate { tab = 10; Rebuild(); }); at += 40;
+            Button("AI team", 14, 360, delegate { tab = 10; ShowTeam(); Rebuild(); }); at += 40;
             Head("Shape of the boxes"); Slider("Rounded corners", "corner", 0, 20, 1, v => v == 0 ? "Square" : v.ToString(), "How round the corners of every box are."); Switch("Show the borders of the boxes", "borders", null); Slider("Border thickness", "border", 0, 50, 2, v => v == 0 ? "No boxes" : (v / 10.0).ToString("0.0"), "How thick the colored line around every box is. At 0 the boxes disappear completely, and the whole background is seen behind the text.");
         }
         // What is behind the boxes of the plain style: a color, one of the painted scenes, or a picture of the owner.
@@ -741,15 +758,15 @@ namespace PanelApp
                     form.Undo(); check(form.draft.Same(mine) && form.apply.Enabled == !mine.Same(form.saved) && form.reset.Enabled, "Undo brings the own look back after that"); form.Press("Back to default"); check(form.Apply() && form.draft.Same(form.normal) && form.saved.Same(form.normal), "and Apply puts the default on the screen"); check(File.Exists(Path.Combine(folder, "looks", "Test look.ini")) || Directory.GetFiles(Path.Combine(folder, "looks")).Length > 0, "saved looks are kept"); }, delegate { }, delegate { check(on() && form.link.Turn == form.normal.Turn, "the display shows the default look"); photo("9-normal"); check(form.Strays == 0, "no key was taken"); },
                 delegate {
                     form.Press("Style"); form.Press("AI team"); form.before.Clear();
-                    string file = Path.Combine(folder, TeamOptions.FileName); string beforeTeam = File.Exists(file) ? File.ReadAllText(file) : null;
+                    string file = Path.Combine(folder, TeamOptions.FileName); string beforeTeam = File.Exists(file) ? File.ReadAllText(file) : null; int pageWas = form.page;
                     check(form.PageCount == 6 && !form.Find<Flip>("teamOn").On && form.savedTeam.Accept(6) == 0, "the AI page starts off and the remote has six pages");
                     form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<Pick>("teamProgram0").Choose(1); form.Find<TextBox>("teamName0").Text = "My helper";
-                    check(form.teamDraft.On && form.teamDraft.App[0] == 1 && form.teamDraft.Label[0] == "My helper" && form.PageCount == 6 && form.apply.Enabled && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam && form.link.Page == 0, "the switch, program and name all wait for Apply");
+                    check(form.teamDraft.On && form.teamDraft.App[0] == 1 && form.teamDraft.Label[0] == "My helper" && form.PageCount == 6 && form.apply.Enabled && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam && form.link.Page == 0 && form.page == TeamOptions.Page, "the switch, program and name show the page in the picture and wait for Apply");
                     form.Undo(); form.Undo(); form.Undo();
-                    check(!form.teamDraft.On && form.teamDraft.App[0] == 0 && form.teamDraft.Label[0] == "" && !form.Dirty && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam, "Undo takes the three choices back without saving them");
+                    check(!form.teamDraft.On && form.teamDraft.App[0] == 0 && form.teamDraft.Label[0] == "" && !form.Dirty && form.page == pageWas && (File.Exists(file) ? File.ReadAllText(file) : null) == beforeTeam, "Undo takes the three choices back without saving them");
                     form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<TextBox>("teamName0").Text = "My helper";
-                    check(form.Apply() && form.PageCount == 7 && TeamOptions.Load(folder).Label[0] == "My helper" && !File.ReadAllText(form.lookFile).Contains("My helper") && form.link.Page == 0, "Apply adds the page and keeps the name out of the look without turning the page");
-                    form.Turn(-1); check(form.page == TeamOptions.Page && form.link.Page == 0 && form.Apply(), "the arrow previews the seventh page until Apply");
+                    check(form.Apply() && form.PageCount == 7 && TeamOptions.Load(folder).Label[0] == "My helper" && !File.ReadAllText(form.lookFile).Contains("My helper") && form.onScreen == TeamOptions.Page, "one press of Apply adds the page, sends it to the screen and keeps the name out of the look");
+                    form.Turn(1); bool gone = form.page == 0; form.Turn(-1); check(gone && form.page == TeamOptions.Page && !form.Moved, "the arrows go past the AI page and back to it");
                 }, delegate { }, delegate { },
                 delegate {
                     bool shown = form.link.Page == TeamOptions.Page; form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Undo();
@@ -757,7 +774,7 @@ namespace PanelApp
                     form.InvokeOnClick(form.Find<Flip>("teamOn"), EventArgs.Empty); form.Find<TextBox>("teamName0").Text = ""; form.Apply();
                 }, delegate { }, delegate { },
                 delegate { check(form.PageCount == 6 && form.page == 0 && form.link.Page == 0 && !TeamOptions.Load(folder).On && RemoteLink.Load(form.pageFile) == 0, "switching off the page while it shows brings Main back"); form.before.Clear(); form.Press("Style"); },
-                delegate { form.ClientSize = new Size(1920, 1001); form.Place(); form.Invalidate(); }, delegate { photo("10-full-customize"); form.Edit(false); form.Place(); }, delegate { var b = form.Screen0; photo("11-full"); check(b.Width <= form.ClientSize.Width * 0.42 && Math.Abs(b.X + b.Width / 2 - form.ClientSize.Width / 2) < 3, "full screen keeps the picture small and in the middle: " + b + " in " + form.ClientSize);
+                delegate { form.ClientSize = new Size(1920, 1001); form.Place(); form.Invalidate(); }, delegate { photo("10-full-customize"); form.Edit(false); form.Place(); }, delegate { int rows = form.names.Count(x => x.Visible); form.InvokeOnClick(form.names[2], EventArgs.Empty); bool two = form.page == 2 && form.onScreen == 0 && form.link.Page == 0; form.InvokeOnClick(form.names[0], EventArgs.Empty); check(rows == 6 && two && form.page == 0, "every page has a button on the front, and it only shows the page here"); var b = form.Screen0; photo("11-full"); check(b.Width <= form.ClientSize.Width * 0.42 && Math.Abs(b.X + b.Width / 2 - form.ClientSize.Width / 2) < 3, "full screen keeps the picture small and in the middle: " + b + " in " + form.ClientSize);
                     var seen = new HashSet<int>(); for (int y = 60; y < 1000; y += 9) for (int x = 3; x < 1900; x += 9) seen.Add(form.Backing.Map.GetPixel(x, y).ToArgb()); check(seen.Count > 200, "the background has depth: " + seen.Count + " shades"); var arrow = form.left; using (var bit = new Bitmap(arrow.Width, arrow.Height)) { arrow.DrawToBitmap(bit, new Rectangle(0, 0, bit.Width, bit.Height)); check(bit.GetPixel(0, 0) == form.Backing.Map.GetPixel(arrow.Left, arrow.Top) && bit.GetPixel(bit.Width - 1, bit.Height - 1) == form.Backing.Map.GetPixel(arrow.Right - 1, arrow.Bottom - 1), "the arrows lie on the background without a square around them"); }
                     notes.Add("full screen: background made in " + form.Backing.BuildMs + " ms, one picture takes " + (form.paintTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, form.paints)).ToString("0.0") + " ms on average"); } };
             if (part == "fit") steps = new List<Action> { delegate { form.Edit(true); }, fits }; int n0 = 0; bool waited = false; var t = new System.Windows.Forms.Timer { Interval = 1100 };

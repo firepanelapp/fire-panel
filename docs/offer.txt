@@ -1,6 +1,6 @@
-version=0.25.0.0
-news=New: an AI team page with a small campfire for each of up to four AI programs (Claude, Codex, Antigravity, DeepSeek). It is off until you switch it on under Settings, Style, AI team. It never opens your chats.
-file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|195E57D6D25CD6611686C5DD053431B8C1598827A317FB999905C40EE0EB4467|624128
-file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|6F8BA71851C3E471615F247863F85FE1B592406F06845182420495065A9333A1|855040
-file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|2067721492D62D7D316F47EB2FF83D0F17D51692895E0BA3268DBCDBFE82B102|861696
-sign=TyzHM6Bno48EzgynmgbYgvcm06MByjMVcYXqx38+4IqLRyzXybm+Y8hKJBUFGlPIenz7b/6XcwmCydHujCPRipPSuFeNkyI+Yof/8gc3eU/N3tJND3f5i2lWSALPZHlsMNOuQ0oY46nihtwRzYFJ3FrbxmshFqmgm2gD6zDO/XwGOp4iBtd+Ozp6Pe7ZH55Mx6LwWCCANCHjRgZcjQIi6leBH6JeTxqZ4xM3GnZEykcvAukJyyq25aGzPPzdWIlxzxwaSLiSLqNf1OxsaBcmLibR1ZnuzzbYL92hUqO6hssC/SmLEOZvELVrwxYr5vEErg6f5497VlI8ebZbVj0mJ6OBlgSIdkT47hPWdNA3Y8i58v8Ddr2PX/FT6A+s4nzjyEW7ZXAwekpPsEjrIDCcapEQ4mRITpxaRP9A4viMT9/xQ3PvNzNTSqZ3rFil7uIL76Wp1hned3WuE9719CRsN51P3mtIg5hAHlV+pE1OkS6WFpQ2kmfkwr8IqrHd+Kif
+version=0.25.1.0
+news=Easier to use: every page now has a button with its name in the remote. The AI team page shows in the preview as soon as you open its settings, and one press of Apply puts it on your screen.
+file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|6833E14A38D3A62E029182ED4B70D15E619B8B203E5D1F542257CBF7E791DA33|624128
+file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|1FF818CD378375D8156E21559E2A5C463E48570373B94398845993CE919DB184|855040
+file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|3E7336520CA81CB03E6DA749945555B1E3DEE1CC9424EF0CCF5B6372BA1A6359|864256
+sign=f8Y7R0BLjP9+FK1bAhlR4/fsykVG4QP1nloxpGkNSFODQ/er3TppudZN7EMrS1HaFofQWrKEP5U1uqKmogdnWTyua8+2Jp/CBhXp7lCixDLiEncvjJ2thTKtHaQyiS+XWlBIYlNigVs1xxCYn1nBj4QV38wm8qRV1nR0mdB8hKduC9EiamNhzQCopoEwgi80yB8mRjUDkqgUSXV7b2fmjWo9T+NiIRlqlkj3HBECqQZAd8f9HfXjtlY5Pba81eqfsY3S+oafwlhPncVjpw8OGi4PyErfI+DR1NyBsNffGmF/rWXSJs3t/VPKD0hqNwNzDN/Fg9PBPD4kfpOJHjTyisEn7Yl/8PXGn9pF2q24Ww6IZhzAB1jwNBag9xiMxlt4U9qQGycA8PyV/a3c/nLr9N/aWEAHCKJFSMQ0K2gxmTEIjPwT/6Rftzsm8jwKWyaxlkBgcPK5G0HzwRMjKvuqAHG5WRW31V/sqm3dCdiIDQ9rFMGaOYHEj0msL2jgQRJp

@@ -30,6 +30,12 @@ namespace PanelApp
             string t = new string((s ?? "").Where(c => !char.IsControl(c) && c != '\u2028' && c != '\u2029').Take(16).ToArray());
             return t.Length > 0 && char.IsHighSurrogate(t[t.Length - 1]) ? t.Substring(0, t.Length - 1) : t;
         }
+        // Switched on for the first time: the programs that are on this PC are chosen already.
+        public void Fill()
+        {
+            int n = 0; var look = new TeamTimes(() => false, Environment.GetEnvironmentVariable("USERPROFILE"), Environment.GetEnvironmentVariable("LOCALAPPDATA"));
+            for (int i = 1; i < Programs.Length; i++) { bool here = false; try { here = TeamTimes.Open(Processes[i]) == true || look.Newest(i).HasValue; } catch (Exception) { } if (here) App[n++] = i; }
+        }
         public string Text()
         {
             var lines = new string[5]; lines[0] = On ? "1" : "0";

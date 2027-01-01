@@ -27,7 +27,7 @@ using Microsoft.Win32;
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Fire Panel Setup")]
 [assembly: AssemblyProduct("Fire Panel")]
-[assembly: AssemblyVersion("0.25.0.0")]
+[assembly: AssemblyVersion("0.25.1.0")]
 
 static class Setup
 {

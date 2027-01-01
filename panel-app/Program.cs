@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.25.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.25.1.0")]
 
 namespace PanelApp
 {
@@ -468,7 +468,7 @@ namespace PanelApp
                     // The page only changes when it is picked on the remote. (A recording for the preview turns pages by the clock.)
                     int next = remote == null ? -1 : remote.Picked(); if (pageMs > 0 && start >= pageUntil) { spot = (spot + 1) % order.Length; next = order[spot]; pageUntil += pageMs; }
                     next = picks.Now(next, start);
-                    var teamNow = TeamFeed.View.Options;
+                    if (next == TeamOptions.Page && !TeamFeed.On && lookHome != null) TeamFeed.Load(lookHome); /* switched on and picked with the same press */ var teamNow = TeamFeed.View.Options;
                     if (next == TeamOptions.Page && !teamNow.On) next = -1;
                     if (page == TeamOptions.Page && !teamNow.On) next = 0;
                     if (teamSeen != teamNow) { teamSeen = teamNow; if (page == TeamOptions.Page && teamNow.On) { hold(); Array.Clear(held, 0, held.Length); changed = whole = true; changing = Math.Max(1, start); changedAt = start; nextRead = start; } }

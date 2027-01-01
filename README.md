@@ -10,7 +10,7 @@ It is a beta. It has been tested heavily in simulations, but only a little on re
 
 ## A campfire for your AI team
 
-In Settings, choose Style, then AI team. Switch on the AI team page, pick up to four programs and give them names if you like. Press Apply, then use the remote arrows to find AI team and press Apply again to show it. You can also choose it for a monitor under Screens.
+In Settings, choose Style, then AI team. Switch on the AI team page, pick up to four programs and give them names if you like. The preview shows the page at once. Press Apply to screen and it is on your screen. You can also choose it for a monitor under Screens.
 
 Each little fire burns while its program is open and a session file changed in the last three minutes. Older changes show as embers. A closed program has dark coals. The time is the age of the last file change. Two dashes mean there is no reliable reading. Long tasks can look quiet, and a finished task can keep its flame for three minutes.
 
