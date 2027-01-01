@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.23.4.0")]
+[assembly: System.Reflection.AssemblyVersion("0.24.0.0")]
 
 namespace PanelApp
 {
@@ -754,6 +754,25 @@ namespace PanelApp
         }
 
         // The shared block: good, half written, old, damaged and missing.
+        static void LowFrames()
+        {
+            const long now = 500000000L;
+            Func<int, long[]> steady = count => { var a = new long[count]; for (int i = 0; i < count; i++) a[i] = now - (count - 1 - i) * 100000L; return a; };
+            Check(FrameRates.Low(steady(100), now, 0) == 100 && FrameRates.Low(steady(1000), now, 0) == 100, "1% low: a steady game stays at 100 FPS");
+            var uneven = steady(200); for (int i = 0; i < 100; i++) uneven[i] -= 300000; for (int i = 0; i < 50; i++) uneven[i] -= 500000;
+            Check(FrameRates.Low(uneven, now, 0) == 20, "1% low: the two slowest frames take 40 and 60 ms, giving 20 FPS");
+            Check(FrameRates.Low(steady(99), now, 0) == null && FrameRates.Low(null, now, 0) == null && FrameRates.Low(steady(200), now, now - 9800000) == null && FrameRates.Low(steady(200), now + 11000000, 0) == null, "1% low: too few frames, a new game or an old last frame gives --");
+            var all = new Dictionary<uint, Dictionary<long, Queue<long>>>(); var surfaces = new Dictionary<long, Queue<long>>(); all[7] = surfaces;
+            var history = steady(1001); for (int i = 0; i < 400; i++) history[i] -= 10000000;
+            surfaces[1] = new Queue<long>(history); var other = new Queue<long>(); for (int i = 0; i <= 50; i++) other.Enqueue(now - (50 - i) * 200000L); surfaces[2] = other;
+            long[] winner; var rate = FrameRates.Fastest(all, 7, now, out winner); var firstLow = FrameRates.Low(winner, now, 0);
+            var expired = steady(1001); expired[0] -= 2000000;
+            Check(rate == 100 && firstLow < 100 && FrameRates.Low(expired, now, 0) == 100 && FrameRates.Fastest(all, 0, now, out winner) == null && winner == null && FrameRates.Fastest(all, 7, now + 31000000, out winner) == null, "1% low: one surface, ten seconds, unchanged one-second FPS and no desktop reading");
+            var got = new Reading(); SharedSensors.Apply("fpslow|Frames|Game|82.5\nfps|Frames|Game|144.0\n", got, ""); bool ok = got.FpsLow == 82.5;
+            SharedSensors.Apply("fps|Frames|Game|144.0\nfpslow|Frames|Game|NaN\nfpslow|Frames|Game|5000\n", got, ""); var alone = new Reading { Hz = 144 }; SharedSensors.Apply("fpslow|Frames|Game|90\n", alone, "");
+            Check(ok && !got.FpsLow.HasValue && Stats.Find("fpslow").Value(alone, null, new Look()) == "--", "1% low: a damaged or unpaired value never takes the place of a game");
+        }
+
         static void Sky()
         {
             var at = new DateTime(2026, 12, 28, 5, 30, 0, DateTimeKind.Utc); Func<string, string, string, string> model = (f, c, g) => "{\"current_units\":{\"temperature_2m\":\"F\"},\"current\":{\"time\":\"x\",\"temperature_2m\":" + f + ",\"weather_code\":" + c + ",\"is_day\":1,\"wind_speed_10m\":8.1,\"wind_gusts_10m\":" + g + "}}";
@@ -762,13 +781,28 @@ namespace PanelApp
             want(Weather.Read(model("44.0", "3", "9"), seen("2026-12-28T04:55:00+00:00", "Clear"), at), "Sunny"); want(Weather.Read(model("44.0", "3", "9"), seen("2026-12-28T01:55:00+00:00", "Clear"), at), "Cloudy");
             want(Weather.Read(model("44.0", "63", "9"), null, at), "Raining"); want(Weather.Read(model("44.0", "0", "9"), seen("2026-12-28T05:15:00+00:00", "Light Rain and Fog/Mist"), at), "Sprinkling"); want(Weather.Read(model("44.0", "0", "9"), seen("2026-12-28T05:15:00+00:00", "Thunderstorms and Small Hail"), at), "Hailing");
             want(Weather.Read(model("44.0", "1", "35"), seen("2026-12-28T05:15:00+00:00", ""), at), "Windy"); want(Weather.Read("<html>busy</html>", null, at), null); want(Weather.Read(model("null", "1", "3"), null, at), null); want(Weather.Read(null, seen("2026-12-28T05:15:00+00:00", "Clear"), at), null);
+            string hourly = "\"hourly\":{\"time\":[\"2026-12-28T05:00\",\"2026-12-28T06:00\",\"2026-12-28T07:00\",\"2026-12-28T08:00\",\"2026-12-28T09:00\"],\"temperature_2m\":[44,45,48,50,53],\"precipitation_probability\":[99,12,78,21,90]}";
+            Func<string, Weather.Now> forecast = h => { string m = model("44", "3", "9"); return Weather.Read(m.Substring(0, m.Length - 1) + "," + h + "}", null, at); };
+            var reading = new Reading(); var units = new Look(); var good = forecast(hourly); good.Hours(at, reading);
+            bool goodHours = reading.NextF == 50 && reading.RainChance == 78 && Stats.Find("wxnext").Value(reading, null, units) == "50\u00B0F" && Stats.Find("wxrain").Value(reading, null, units) == "78%";
+            units.Put("weather_celsius", true); Check(goodHours && Stats.Find("wxnext").Value(reading, null, units) == "10\u00B0C", "weather hours: the third temperature, highest rain chance and both weather units");
+            Weather.Read(model("44", "3", "9"), null, at).Hours(at, reading); bool missing = !reading.NextF.HasValue && !reading.RainChance.HasValue;
+            forecast(hourly.Replace("48,50,53", "48,null,53").Replace("12,78,21", "12,null,21")).Hours(at, reading);
+            Check(missing && Stats.Find("wxnext").Value(reading, null, units) == "--" && Stats.Find("wxrain").Value(reading, null, units) == "--", "weather hours: missing arrays or a missing hour give --");
+            forecast(hourly.Replace("48,50,53", "48,999,53").Replace("12,78,21", "12,101,21")).Hours(at, reading); bool damaged = !reading.NextF.HasValue && !reading.RainChance.HasValue;
+            forecast(hourly.Replace("T07:00", "T07:30")).Hours(at, reading); damaged &= !reading.NextF.HasValue && !reading.RainChance.HasValue;
+            forecast(hourly.Replace("44,45,48,50,53", "44,45").Replace("12,78,21", "12,-1,21")).Hours(at, reading);
+            Check(damaged && !reading.NextF.HasValue && !reading.RainChance.HasValue, "weather hours: shifted times, damaged arrays and impossible values are refused");
+            good.Hours(at.AddMinutes(10), reading); bool expiredHours = !reading.NextF.HasValue && !reading.RainChance.HasValue;
+            var nearHour = at.AddMinutes(29); string nearModel = model("44", "3", "9"); var rollover = Weather.Read(nearModel.Substring(0, nearModel.Length - 1) + "," + hourly + "}", null, nearHour); rollover.Hours(nearHour.AddMinutes(2), reading);
+            Check(expiredHours && reading.NextF == 53 && reading.RainChance == 90, "weather hours: the window moves on the hour and an expired forecast is cleared");
             var cold = Weather.Read(model("-6.4", "75", "3"), null, at); if (cold == null || cold.F != -6.4 || cold.Word != "Snowing") bad += " cold"; Check(bad == "", "weather: recent airport reports win, old or damaged answers are refused" + bad);
         }
 
         static void Block()
         {
             Check(Gap.Now(5000, 5000) && Gap.Now(5992, 5000) && Gap.Now(8004, 5000) && !Gap.Now(5500, 5000) && !Gap.Now(5980, 5000) && !Gap.Now(6010, 5000) && !Gap.Now(5000, 0) && !Gap.Now(16000, 5000), "the gap covers only the moment another program talks to the panel, and ends when the beat is lost");
-            Sky();
+            Sky(); LowFrames();
             var f = new Reading(); SharedSensors.Apply("fps|Frames|Game|143.6\n", f, ""); var f2 = new Reading(); SharedSensors.Apply("fps|Frames|Game|99999\n", f2, "");
             using (var d = new Delay("")) { Thread.Sleep(50); foreach (var ms in new double?[] { 20, 300, 22, null, 21, 23 }) d.Take(ms); bool steady = d.Latest == 22; d.Take(null); d.Take(null); d.Take(null); Check(steady && d.Latest == null && f.Fps == 143.6 && f2.Fps == null, "frame rate and delay: spikes are smoothed, lost and impossible values show --"); }
             Func<int, int, int, uint, uint, byte[][]> screen = (x, y, kind, num, den) => { var p = new byte[72]; var m = new byte[64]; BitConverter.GetBytes(kind).CopyTo(m, 0); BitConverter.GetBytes(x).CopyTo(m, 28); BitConverter.GetBytes(y).CopyTo(m, 32); BitConverter.GetBytes(num).CopyTo(p, 48); BitConverter.GetBytes(den).CopyTo(p, 52); return new[] { p, m }; };
@@ -1079,8 +1113,47 @@ namespace PanelApp
         }
 
         // Whatever is picked in the remote, no text leaves its box or touches another one, and a damaged file is harmless.
+        static void ReadyLooks()
+        {
+            var pixels = new ushort[Proto.W * Proto.H];
+            for (int n = 0; n < Look.OwnLayout; n++)
+            {
+                var l = new Look(); l.UseMain(Look.LayoutText(n)); string title = Look.LayoutNames[n]; var boxes = l.BoxesShown(0);
+                bool valid = l.ReadyIndex() == n && boxes.Length == new[] { 9, 7, 4, 4 }[n] && l.LowestContrast() >= 6;
+                for (int i = 0; i < boxes.Length; i++)
+                {
+                    var b = boxes[i]; valid &= b.Left >= 0 && b.Top >= 0 && b.Right <= 480 && b.Bottom <= 320;
+                    for (int j = 0; j < i; j++) valid &= !b.IntersectsWith(boxes[j]);
+                }
+                Check(valid && (n != 0 || l.Same(new Look())), title + ": the right boxes fit inside 480 by 320 without overlap");
+                using (var f = new Face(l)) for (int kind = 0; kind < 3; kind++)
+                {
+                    var r = kind == 0 ? Reading.Demo() : kind == 1 ? new Reading { Time = new DateTime(2026, 12, 31, 23, 58, 0) } : Wide(false);
+                    if (kind == 2) { r.FpsLow = 1288; r.NextF = -130; r.RainChance = 100; r.Ping = 999; }
+                    f.Placed = new List<System.Drawing.RectangleF>(); f.Draw(r, 0, pixels); string error = null;
+                    for (int i = 0; i < f.Placed.Count; i++)
+                    {
+                        var t = f.Placed[i]; bool inside = false;
+                        foreach (var b in boxes) if (t.Left >= b.Left + 3 && t.Right <= b.Right - 3 && t.Top >= b.Top + 2 && t.Bottom <= b.Bottom - 2) inside = true;
+                        if (!inside && error == null) error = " outside " + t;
+                        for (int j = 0; j < i; j++) { var q = f.Placed[j]; if (q.Width > 0 && t.Width > 0 && System.Drawing.RectangleF.Intersect(q, t).Width > (kind == 2 ? 1.5f : 0) && error == null) error = " touching " + q + " and " + t; }
+                    }
+                    Check(error == null && f.Placed.Count >= boxes.Length, title + ": letters fit with " + new[] { "normal", "empty", "very wide" }[kind] + " readings" + error);
+                }
+            }
+            var own = new Look(); own.Take("slot.lat1=up\nname.net=My network\nbox.U.0.time=7,7,140,34\nhide.L.1.body=1\nflames=0\nback=102030\nbrightness=65\nbox.L.0.time=5,4,111,40\n");
+            string original = own.Text(), main = own.MainText(); bool kept = own.ReadyIndex() == Look.OwnLayout;
+            for (int n = 0; n < 4; n++)
+            {
+                own.UseMain(Look.LayoutText(n)); var round = new Look(); round.Take(own.Text()); round.Put("turn", 2);
+                kept &= own.ReadyIndex() == n && round["name.net"] == "My network" && round["slot.lat1"] == "up" && round.Box(0, "time").X == 7 && !own.Shown(1, "body") && !own.Is("flames") && own["back"] == "102030" && own.Num("brightness") == 65;
+            }
+            own.UseMain(main); Check(kept && own.Text() == original, "ready layouts preserve tall readings and titles, other pages, colors, brightness and flames, and restore my own exactly");
+        }
+
         static void Looks()
         {
+            ReadyLooks();
             string bad = null; int texts = 0; var o = new ushort[Proto.W * Proto.H]; var all = Stats.All; var slots = new[] { "fps1", "lat1", "cpu0", "cpu1", "cpu2", "cpu3", "cpu4", "gpu0", "gpu1", "gpu2", "gpu3", "gpu4", "ram1", "ram2", "net1", "net2", "disk1", "disk2" };
             for (int n = 0; n < all.Count * 4; n++)
             {
@@ -1296,7 +1369,7 @@ namespace PanelApp
                     found = Soon(() => w.Latest != null && w.Latest.Word == "Snowing") && w.Where.StartsWith("Automatic") && did("latitude=40.71&longitude=-74.01"); lock (asked) asked.Clear(); Places.Save(file, "48.86,2.35|Paris, France");
                     paris = Soon(() => w.Latest != null && w.Latest.F == 50) && w.Latest.Word == "Cloudy" && w.Where == "For Paris, France." && !did("weather.gov"); Places.Save(file, "rubbish"); back = Soon(() => w.Latest != null && w.Latest.F == 20); w.Ended();
                 }
-                File.Delete(file); lock (asked) asked.Clear(); using (var w = new Weather("off", "", file, net, () => pc, 20)) { off = Soon(() => w.Where == "Weather is switched off.") && !did("http"); w.Ended(); } Places.Save(file, Places.Off); lock (asked) asked.Clear(); int looks0 = 0; using (var w = new Weather("40.71,-74.01", "KNYC", file, net, () => { looks0++; return pc; }, 20)) { off &= Soon(() => w.Where == "Weather is switched off."); Thread.Sleep(150); off &= !did("http") && looks0 == 0 && w.Latest == null; w.Ended(); } File.Delete(file); using (var w = new Weather("40.71,-74.01", "KNYC", file, net, () => null, 20)) set = Soon(() => w.Latest != null) && !did("/points/") && did("KNYC");
+                File.Delete(file); lock (asked) asked.Clear(); using (var w = new Weather("off", "", file, net, () => pc, 20)) { off = Soon(() => w.Where == "Weather is switched off.") && !did("http"); w.Ended(); } Places.Save(file, Places.Off); lock (asked) asked.Clear(); int looks0 = 0; using (var w = new Weather("40.71,-74.01", "KNYC", file, net, () => { looks0++; return pc; }, 20)) { off &= Soon(() => w.Where == "Weather is switched off."); Thread.Sleep(150); off &= !did("http") && looks0 == 0 && w.Latest == null; Check(off && w.Latest == null && Stats.Find("wxnext").Value(new Reading(), null, new Look()) == "--" && Stats.Find("wxrain").Value(new Reading(), null, new Look()) == "--", "weather off: no location, no request and no forecast"); w.Ended(); } File.Delete(file); using (var w = new Weather("40.71,-74.01", "KNYC", file, net, () => null, 20)) set = Soon(() => w.Latest != null) && !did("/points/") && did("KNYC");
                 bool gone1, far, stays; pc = Spot.Of("40.71,-74.01", ""); Places.Save(file, Places.Auto); var ahead = Steady.Ahead; try { using (var w = new Weather("", "", file, net, () => pc, 20)) { Soon(() => w.Latest != null); pc = null; Steady.Ahead += TimeSpan.FromHours(2); Thread.Sleep(300); stays = w.Where.StartsWith("Automatic") && w.Latest != null; Steady.Ahead += TimeSpan.FromHours(5); far = Soon(() => w.Latest == null) && w.Where.StartsWith("Windows does not share"); pc = Spot.Of("40.71,-74.01", ""); Steady.Ahead += TimeSpan.FromMinutes(2); Soon(() => w.Latest != null); pc = null; Places.Denied = true; Steady.Ahead += TimeSpan.FromMinutes(11); gone1 = Soon(() => w.Latest == null); Places.Denied = false; pc = Spot.Of("40.71,-74.01", ""); Steady.Ahead += TimeSpan.FromMinutes(2); gone1 &= Soon(() => w.Latest != null); pc = null; Places.Save(file, Places.Off); gone1 &= Soon(() => w.Where == "Weather is switched off."); lock (asked) asked.Clear(); Places.Save(file, Places.Auto); gone1 &= Soon(() => w.Where.StartsWith("Windows does not share")) && !did("http"); w.Ended(); } } finally { Places.Denied = false; Steady.Ahead = ahead; pc = null; File.Delete(file); }
                 Check(stays && far && gone1, "a laptop does not show the weather of where it was yesterday, or after location was switched off" + (stays && far && gone1 ? "" : " " + stays + far + gone1));
                 Check(lost && found && paris && back && off && set, "weather follows this PC, a picked city or settings.ini, anywhere in the world" + (lost && found && paris && back && off && set ? "" : " " + lost + found + paris + back + off + set));

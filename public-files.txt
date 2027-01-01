@@ -56,6 +56,7 @@ site/sitemap.xml
 site/style.css
 site/turzx.html
 source/frame-helper/FrameHelper.cs
+source/frame-helper/FrameRates.cs
 source/frame-helper/install-frames.ps1
 source/frame-helper/Lag.cs
 source/frame-helper/Stage.cs

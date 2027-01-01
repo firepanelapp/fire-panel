@@ -25,7 +25,7 @@ namespace PanelApp
         public double[] Cores = new double[0];
         public double? GpuLoad, GpuTemp, GpuFan, GpuWatts, GpuLimitWatts, GpuMhz, GpuMemMhz, GpuMemLoad, GpuPowerPct, GpuFanRpm, PcieGen, PcieWidth, PState;
         public double? RamUsed, RamTotal, VramUsed, VramTotal, CommitUsed, CommitLimit, Cached;
-        public double? Down, Up, DownTotal, UpTotal, LinkGbps, Fps, Hz, PcLag, Ping, OutsideF; public double? Lat { get { return PcLag ?? Ping; } }      // PcLag: from a click to the picture, only in a game
+        public double? Down, Up, DownTotal, UpTotal, LinkGbps, Fps, FpsLow, Hz, PcLag, Ping, OutsideF, NextF, RainChance; public double? Lat { get { return PcLag ?? Ping; } }      // PcLag: from a click to the picture, only in a game
         public string Sky, SkyNote; public TimeSpan Uptime; public uint GameServer; public bool ToGame;      // ToGame: Ping goes to the server of the game
         public List<Drive> Drives = new List<Drive>(); public List<Card> Cards = new List<Card>(); public int Main;      // Main: the card whose numbers are in the fields above
         public string CpuName = "", BoardName = "", RamName = ""; public string[] DiskNames = new string[0], ScreenNames = new string[0];
@@ -44,7 +44,7 @@ namespace PanelApp
                 Time = new DateTime(2026, 12, 27, 19, 30, 0), CpuLoad = 64, CpuGhz = 4.9, CpuPeakGhz = 5.1, CpuTemp = 58, CpuHot = 63, CpuVolts = 1.215, CpuFan = 1450, CpuWatts = 112, CpuBusiest = 91, Processes = 288, Threads = 5120,
                 GpuLoad = 98, GpuTemp = 71, GpuFan = 60, GpuWatts = 216, GpuLimitWatts = 250, GpuMhz = 1950, GpuMemMhz = 7750, GpuMemLoad = 48, PcieGen = 3, PcieWidth = 16, PState = 2,
                 RamUsed = 17.4, RamTotal = 31.8, VramUsed = 7.1, VramTotal = 8, CommitUsed = 35.2, CommitLimit = 37.7, Cached = 9.4,
-                Down = 112.4, Up = 10.8, DownTotal = 48.6, UpTotal = 3.2, LinkGbps = 2.5, OutsideF = 64, Sky = "Sunny", Fps = 144, PcLag = 42, Ping = 24, ToGame = true, Uptime = new TimeSpan(4, 11, 0) };
+                Down = 112.4, Up = 10.8, DownTotal = 48.6, UpTotal = 3.2, LinkGbps = 2.5, OutsideF = 64, Sky = "Sunny", NextF = 67, RainChance = 35, Fps = 144, FpsLow = 108, PcLag = 42, Ping = 24, ToGame = true, Uptime = new TimeSpan(4, 11, 0) };
             r.Cores = new double[24]; for (int i = 0; i < 24; i++) r.Cores[i] = 35 + 55 * Math.Abs(Math.Sin(i * 1.7));
             r.CpuName = "Intel Core i9-14900K"; r.BoardName = "ASUS ROG STRIX Z790-E GAMING WIFI"; r.RamName = "Corsair CMK32GX5M2B6400C32, 2 x 16 GB DDR5-6400"; r.DiskNames = new[] { "Samsung SSD 990 PRO 1TB", "ST2000DM008-2FR102", "WD_BLACK SN850X 2000GB" }; r.ScreenNames = new[] { "Dell AW2518H" };
             r.Cards.Add(Card.From("NVIDIA GeForce RTX 2080 SUPER", false, r)); Card.Number(r.Cards);
@@ -134,7 +134,7 @@ namespace PanelApp
             if (slowTurn) hz = Monitor1.Rate(); r.Hz = hz;
             Cpu(r); Memory(r); Gpu(r); Net(r); r.Drives = drives.Get(started ? 300 : 6000) ?? new List<Drive>(); CpuExtras(r); Frames(r); if (delay != null) { delay.Game = r.GameServer; var g = delay.GameDelay; r.ToGame = g.HasValue; r.Ping = g ?? delay.Latest; } if (!r.Fps.HasValue) { r.PcLag = lagKept = null; } else if (r.PcLag.HasValue) { lagKept = r.PcLag; lagAt = r.Time; } else if (lagKept.HasValue && Math.Abs((r.Time - lagAt).TotalSeconds) < 6) r.PcLag = lagKept;
             bridge.Fill(r, Steady.Now);
-            var sky = weather == null ? null : weather.Latest; if (sky != null) { r.Sky = sky.Word; r.OutsideF = sky.F; } if (weather != null) r.SkyNote = weather.Where;
+            var sky = weather == null ? null : weather.Latest; if (sky != null) { r.Sky = sky.Word; r.OutsideF = sky.F; sky.Hours(DateTime.UtcNow, r); } if (weather != null) r.SkyNote = weather.Where;
             r.CpuName = Hardware.Cpu; r.BoardName = Hardware.Board; r.RamName = Hardware.Ram; r.DiskNames = Hardware.Drives; r.ScreenNames = Hardware.Screens; r.Sane(); return r;
         }
 
@@ -436,20 +436,22 @@ namespace PanelApp
         {
             // Some Ryzen and Threadripper processors tell two temperatures: Tctl is up to 27 degrees too high on purpose, for the fans. Tdie is the real one.
             // Processors from before about 2010 and the AMD FX have no "CPU Package", only their cores: then the warmest one counts.
-            bool real = false; double? spare = null;
+            bool real = false, gameRate = false; double? spare = null, low = null;
             foreach (var line in text.Split('\n'))
             {
                 var c = line.Split('|'); double v; if (c.Length != 4 || !double.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) continue;
                 if (c[0] == "cpu" && c[1] == "Temperature" && v > 0 && v < 125) { if (c[2].IndexOf("Distance", StringComparison.Ordinal) < 0 && !(spare > v)) spare = v; if (c[2] == "CPU Package" || c[2].StartsWith("Core (T", StringComparison.Ordinal)) { bool die = c[2].StartsWith("Core (Tdie", StringComparison.Ordinal); if (die || !real) r.CpuTemp = v; real |= die; } else if (c[2] == "Core Max" || c[2] == "CCDs Max (Tdie)" || c[2] == "CCD1 (Tdie)" && !r.CpuHot.HasValue) r.CpuHot = v; }
                 else if (c[0] == "cpu" && c[1] == "Power" && (c[2] == "CPU Package" || c[2] == "Package") && v > 0 && v < 1000) { if (!r.CpuWatts.HasValue) r.CpuWatts = v; }
                 else if (c[0] == "cpu" && c[1] == "Voltage" && (c[2] == "CPU Core" || c[2].StartsWith("Core (SVI")) && v > 0.2 && v < 2.5) r.CpuVolts = v;
-                else if (c[0] == "fps" && c[1] == "Frames" && v >= 0 && v < 2000) r.Fps = v;
+                else if (c[0] == "fps" && c[1] == "Frames" && v >= 0 && v < 2000) { r.Fps = v; gameRate = c[2] == "Game" && v > 0; }
+                else if (c[0] == "fpslow" && c[1] == "Frames" && c[2] == "Game" && v > 0 && v < 2000) low = v;
                 else if (c[0] == "lat" && c[1] == "Frames" && v >= 1 && v < 1000) r.PcLag = v;
                 else if (c[0] == "net" && c[1] == "Server" && v >= 0x01000000 && v < 0xE0000000 && v == Math.Floor(v)) r.GameServer = (uint)v;
                 else if (c[0] == "usb" && c[1] == "Beat") Gap.Beat = v;
                 else if (c[0] == "board" && c[1] == "Fan" && v >= 0 && v < 20000 && c[2] == (string.IsNullOrEmpty(fan) ? "CPU Fan" : fan)) r.CpuFan = v;
             }
             if (!r.CpuTemp.HasValue) r.CpuTemp = spare;
+            if (gameRate || low.HasValue || text.IndexOf("fps", StringComparison.Ordinal) >= 0) r.FpsLow = gameRate ? low : null;
         }
     }
 

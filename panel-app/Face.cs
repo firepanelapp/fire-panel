@@ -38,14 +38,14 @@ namespace PanelApp
         public Face(bool flip) : this(Turned(flip)) { }
         static Look Turned(bool flip) { var l = new Look(); if (flip) l.Put("turn", 1); return l; }
         public static Color Dimmed(Color c, int light) { return light >= 100 ? c : Color.FromArgb(c.R * light / 100, c.G * light / 100, c.B * light / 100); }
-        readonly int light;
+        readonly int light, readyLayout;
         public Face(Look l) : this(l, 100) { }
         // Light below 100 dims the picture itself. The backlight of the panel is left alone.
         public Face(Look l, int percent) : this(l, percent, Size.Empty) { }
         Face(Look l, int percent, Size any)
         {
             light = Math.Max(5, Math.Min(100, percent));
-            look = l.Copy(); turn = look.Turn; cw = look.W; ch = look.H; if (!any.IsEmpty) { pw = any.Width; ph = any.Height; var u = Units(pw, ph); sx = u.Width / (float)cw; sy = u.Height / (float)ch; cw = u.Width; ch = u.Height; big = Math.Min(pw / (float)cw, ph / (float)ch); }
+            look = l.Copy(); readyLayout = look.Upright || look.Box(0, "fps").Width != 233 ? -1 : look.ReadyIndex(); turn = look.Turn; cw = look.W; ch = look.H; if (!any.IsEmpty) { pw = any.Width; ph = any.Height; var u = Units(pw, ph); sx = u.Width / (float)cw; sy = u.Height / (float)ch; cw = u.Width; ch = u.Height; big = Math.Min(pw / (float)cw, ph / (float)ch); }
             Cream = look.Col("text"); Soft = look.Col("label"); Orange = look.Col("title"); Fill = look.Col("bar"); Card = look.Behind; none = look.NoBoxes; halo = none && look.Plain && look["picture"] != ""; RimLow = look.Col("rim"); Amber = look.Col("warm"); Hot = look.Col("hot"); Ground = look.Col("back");
             Rim = RimLow == RimLowMark ? RimMark : Dark(RimLow, 0.36); Track = Fill == Color.FromArgb(255, 172, 70) ? TrackMark : Dark(Fill, 0.3);
             var fam = Bold(20).FontFamily; int style = fam.IsStyleAvailable(FontStyle.Regular) ? (int)FontStyle.Regular : fam.IsStyleAvailable(FontStyle.Bold) ? (int)FontStyle.Bold : (int)FontStyle.Italic;
@@ -333,6 +333,24 @@ namespace PanelApp
             Pair(Stats.NameNow(id, r), s.Value(r, d, look), game ? Heat(r.PcLag, 100, 160) : ping ? Heat(r.Ping, 60, 120) : Cream, x, y, edge, k, v, u);
         }
 
+        // Large single readings get their own line for the label. The digits keep a fixed width.
+        void LargeValue(Rectangle b, string label, string value, Color color, int maximum)
+        {
+            float x = b.X + b.Width / 2f;
+            Fit(label, Bold(Math.Min(27, b.Height / 4)), Orange, x, b.Y + b.Height * 0.22f, mid, b.Width - 20);
+            int p = Math.Min(maximum, (int)(b.Height * 0.58f));
+            while (p > 12 && Wide(value, Bold(p)) > b.Width - 24) p--;
+            Num(value, Bold(p), color, x - Wide(value, Bold(p)) / 2, b.Y + b.Height * 0.65f, false);
+        }
+        void LargeLine(string box, Reading r, Drive d)
+        {
+            In(0, box, 233, 120, b => {
+                string id = look["slot." + box + "1"];
+                string label = id == "wxnext" ? "In 3 hours" : id == "wxrain" ? "Rain chance" : id == "fpslow" ? "1% low FPS" : Stats.NameNow(id, r);
+                LargeValue(b, label, Stats.Find(id).Value(r, d, look), Cream, 84);
+            });
+        }
+
         // The two large cards: temperature first, one quiet line underneath, four readings beside it, load along the bottom.
         void Chip(Rectangle b, string id, double? temp, int warm, int hot, double? load, Reading r, Drive disk)
         {
@@ -340,12 +358,20 @@ namespace PanelApp
             // With a model name the top line belongs to the names, and the four readings stand a little closer below it.
             float first = named ? 45 : 20, step = named ? 26 : 32, middle = named ? 70 : 67; int k = named ? 17 : 18, v = named ? 27 : 29; T(name, Bold(24), Orange, b.X + 20, b.Y + (named ? 18 : 20) * tall, left);
             if (named) { float w = name == "" ? 0 : WidthOf(name, Bold(24)) + 9; Model(model, false, Soft, b.X + 20 + w, b.Y + 18 * tall, b.Width - 31 - w, 25 * tall, 19, 10); }
+            if (readyLayout == 1 || readyLayout == 2)
+            {
+                string number = !temp.HasValue && load.HasValue ? N(load, "0", "%") : Stats.Temp(temp, look);
+                int size = Math.Min(86, (int)(b.Height * 0.55f));
+                while (size > 12 && Wide(number, Bold(size)) > b.Width - 36) size--;
+                Num(number, Bold(size), Heat(temp, warm, hot), b.X + 6 + (b.Width - Wide(number, Bold(size))) / 2, b.Y + b.Height * 0.55f, false);
+                Bar(b.X + 7, b.Bottom - 13, b.Width - 14, load); Tube(b.X + 7, b.Y + 13, b.Height - 32, temp, Heat(temp, warm, hot)); return;
+            }
             // Big number with a small degree sign and C beside it, level with the top of the digits. It stays where it is for every number with as many digits.
             bool none = !temp.HasValue && load.HasValue; string h = none ? N(load, "0", "") : N(Stats.Deg(temp, look), "0", ""); var used = FitNum(h, Bold(70), Heat(temp, warm, hot), b.X + 20, b.Y + middle * tall, 78 + wide / 2); var deg = Bold(17);
             if (temp.HasValue || none) { T(none ? "%" : Stats.Unit(look), deg, Heat(temp, warm, hot), Snap(b.X + 22 + Wide(h, used)), b.Y + middle * tall - (capBottom - capTop) * (used.Size - deg.Size) / 2, left); }
             var s = Stats.Find(Own(id + "0", r, disk)); string under = s.Id == "cpufan" && !r.CpuFan.HasValue || s.Id == "cpuvolts" ? "Volts " + N(r.CpuVolts, "0.00", "") : (s.Key + " " + s.Value(r, disk, look)).Trim();
             // A PC that does not tell this one gets another real number there.
-            if (under.EndsWith("--") && id == "cpu" && r.CpuPeakGhz.HasValue) under = "Boost " + N(r.CpuPeakGhz, "0.0", " GHz"); else if (under.EndsWith("--") && id == "gpu" && r.GpuMemMhz.HasValue) under = "Mem " + N(r.GpuMemMhz, "0", " MHz");
+            if (!Stats.Exact(s.Id) && under.EndsWith("--") && id == "cpu" && r.CpuPeakGhz.HasValue) under = "Boost " + N(r.CpuPeakGhz, "0.0", " GHz"); else if (!Stats.Exact(s.Id) && under.EndsWith("--") && id == "gpu" && r.GpuMemMhz.HasValue) under = "Mem " + N(r.GpuMemMhz, "0", " MHz");
             FitThin(under, Thin(21), Soft, b.X + 20, b.Y + 116 * tall, 92 + wide);
             for (int i = 0; i < 4; i++)
             {
@@ -360,12 +386,12 @@ namespace PanelApp
             var c = Pick(r, look["drive"], 0) ?? new Drive { Letter = "C" }; if (Pc.On && r.Drives.Count > 0 && !r.Drives.Exists(x => x.Letter == c.Letter)) c = r.Drives[0];      // the chosen drive is not in this PC any more
             bool cold = look.Is("weather_celsius");
             In(0, "time", 112, 40, b => Clock(b, r));
-            In(0, "fps", 98, 40, b => Line("fps1", r, c, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 34, 16));
-            In(0, "lat", 115, 40, b => Line("lat1", r, c, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 34, 16));
+            if (readyLayout >= 1 && readyLayout <= 3) LargeLine("fps", r, c); else In(0, "fps", 98, 40, b => Line("fps1", r, c, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 34, 16));
+            if (readyLayout == 1 || readyLayout == 3) LargeLine("lat", r, c); else In(0, "lat", 115, 40, b => Line("lat1", r, c, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 34, 16));
             In(0, "sky", 132, 40, b => { if (r.OutsideF.HasValue) Pair(r.Sky, N(cold ? (r.OutsideF - 32) * 5 / 9 : r.OutsideF, "0", cold ? "\u00B0C" : "\u00B0F"), Cream, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 30, 16); else if (Pc.On && r.Uptime.TotalSeconds > 0 && Pc.Clock() > 60000) Pair(r.Time.ToString("ddd MMM", System.Globalization.CultureInfo.InvariantCulture), r.Time.Day.ToString(), Cream, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 30, 16);      // no weather to be had: the date
                 else Pair("Weather", "--", Cream, b.X + 10, b.Y + b.Height / 2, b.Right - 10, 19, 30, 16); });
             In(0, "cpu", 233, 138, b => Chip(b, "cpu", r.CpuTemp, 80, 92, r.CpuLoad, r, c)); In(0, "gpu", 233, 138, b => Chip(b, "gpu", r.GpuTemp, 80, 88, r.GpuLoad, r, c));
-            Small("ram", look["name.ram"], r, c); Small("net", look["name.net"], r, c); Small("disk", look["name.disk"] == "" ? "Drive " + c.Letter : look["name.disk"], r, c);
+            Small("ram", look["name.ram"], r, c); if (readyLayout == 1) In(0, "net", 154, 116, b => LargeValue(b, "Ping", Stats.Delay(r.Ping), Heat(r.Ping, 60, 120), 52)); else Small("net", look["name.net"], r, c); Small("disk", look["name.disk"] == "" ? "Drive " + c.Letter : look["name.disk"], r, c);
         }
 
         void Small(string id, string name, Reading r, Drive d)

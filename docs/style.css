@@ -117,3 +117,11 @@ figcaption{font-size:15px;color:var(--soft);margin-top:10px}
 .text .two h3{margin-top:0}
 .sum{overflow-wrap:anywhere}
 body:has(.lost){display:flex;flex-direction:column;min-height:100vh}.lost{flex:1}
+.facts{background:#0d0502;border-block:1px solid var(--line)}
+.facts ul{list-style:none;margin:0 auto;padding:22px max(5vw,18px);max-width:1240px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 28px}
+.facts li{margin:0;color:var(--soft);font-size:16px;line-height:1.3}
+.facts b{display:block;color:#ffb14d;font-size:22px}
+.fits{list-style:none;margin:0 0 16px;padding:0}
+.fits li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
+.fits .yes{color:#ffd064}.fits .maybe{color:var(--flame)}.fits .no{color:var(--soft)}
+@media(max-width:520px){.fits li{grid-template-columns:minmax(0,1fr);gap:2px}}

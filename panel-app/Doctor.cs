@@ -49,7 +49,7 @@ namespace PanelApp
         {
             if (!On) return; string to = null; Dictionary<string, string> copy = null; lock (gate)
             {
-                long now = Clock(); foreach (var s in Stats.All) { if (s.Id == "none" || s.Id == "fps" || s.Id == "lat") continue; if (s.Id.StartsWith("disk")) { foreach (var d in r.Drives) Mark(s, d, r, now); } else Mark(s, null, r, now); }
+                long now = Clock(); foreach (var s in Stats.All) { if (s.Id == "none" || s.Id == "fps" || s.Id == "lat" || Stats.Exact(s.Id)) continue; if (s.Id.StartsWith("disk")) { foreach (var d in r.Drives) Mark(s, d, r, now); } else Mark(s, null, r, now); }
                 if (!compared && (Hardware.Ready && (r.Cards.Count > 0 || now > 20000) || now > 60000)) { compared = true; Compare(Now(r)); }
                 if (keep && dirty && now - savedAt > 20000 && compared) { savedAt = now; dirty = false; var l = new List<string>(has); l.Sort(StringComparer.Ordinal); known["has"] = string.Join(" ", l.ToArray()); to = file; copy = new Dictionary<string, string>(known); }
             }

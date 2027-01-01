@@ -67,10 +67,25 @@ namespace PanelApp
         string Real(string k) { return Plain && Built.ContainsKey("plain." + k) ? "plain." + k : k; }
         public string this[string k]
         {
-            get { k = Real(k); string v; return mine.TryGetValue(k, out v) ? v : Usual(k); }
-            set { Raw(Real(k), value); }
+            get { k = Real(k); string v; if (MainLine(k) && Upright && mine.TryGetValue("tall." + k, out v)) return v; return mine.TryGetValue(k, out v) ? v : Usual(k); }
+            set { if (MainLine(k)) SetLine(k, value, Upright); else Raw(Real(k), value); }
         }
-        void Raw(string k, string value) { if (!Right(k, value)) return; if (value == Usual(k)) mine.Remove(k); else mine[k] = value; }
+        // Old files use the same lines in both directions. Only a difference needs a tall override.
+        static bool MainLine(string k) { return k.Length > 5 && k[4] == '.' && (k.StartsWith("slot.", StringComparison.Ordinal) || k.StartsWith("name.", StringComparison.Ordinal)) && Built.ContainsKey(k); }
+        string WideLine(string k) { string v; return mine.TryGetValue(k, out v) ? v : Usual(k); }
+        void SetLine(string k, string value, bool up)
+        {
+            if (!Right(k, value)) return;
+            string other = "tall." + k, tall;
+            if (!mine.TryGetValue(other, out tall)) tall = WideLine(k);
+            if (up) tall = value; else Raw(k, value);
+            if (tall == WideLine(k)) mine.Remove(other); else mine[other] = tall;
+        }
+        void Raw(string k, string value)
+        {
+            if (k.StartsWith("tall.", StringComparison.Ordinal)) { string line = k.Substring(5); if (MainLine(line) && Right(line, value)) mine[k] = value; return; }
+            if (!Right(k, value)) return; if (value == Usual(k)) mine.Remove(k); else mine[k] = value;
+        }
         public int Num(string k) { int v; return int.TryParse(this[k], out v) ? v : 0; }
         public bool Is(string k) { return this[k] == "1" && !(k == "flames" && Plain); }
         public void Put(string k, int v) { int[] r; if (Range.TryGetValue(k, out r)) v = Math.Max(r[0], Math.Min(r[1], v)); this[k] = v.ToString(CultureInfo.InvariantCulture); }
@@ -194,6 +209,59 @@ namespace PanelApp
         public Color Behind { get { return Col(NoBoxes ? "back" : "box"); } }
         public Rectangle[] BoxesShown(int page) { return Boxes(page).Where(id => Shown(page, id)).Select(id => Box(page, id)).ToArray(); }
         public void UsualPage(int page) { foreach (var id in Boxes(page)) { mine.Remove(Key("box", Upright, page, id)); mine.Remove(Key("hide", Upright, page, id)); } }
+
+        // Only the wide Main page. This same list is used for recognition, saving and restoring.
+        static bool MainKey(string k) { return MainLine(k) || k.StartsWith("box.L.0.", StringComparison.Ordinal) || k.StartsWith("hide.L.0.", StringComparison.Ordinal); }
+        public string MainText()
+        {
+            var page = new Look(); foreach (var pair in mine) if (MainKey(pair.Key)) page.mine[pair.Key] = pair.Value;
+            return page.Text();
+        }
+        public void UseMain(string text)
+        {
+            var page = new Look(); page.Take(text);
+            foreach (var id in Main) foreach (string kind in new[] { "box", "hide" })
+            {
+                string key = Key(kind, false, 0, id); Raw(key, page[key]);
+            }
+            foreach (var key in Built.Keys) if (MainLine(key)) SetLine(key, page.WideLine(key), false);
+        }
+        public const int OwnLayout = 4;
+        public static readonly string[] LayoutNames = { "Current", "Gaming", "Simple", "Weather", "My own" };
+        static class Layouts
+        {
+            internal static readonly string[] Texts = { Make(0), Make(1), Make(2), Make(3) };
+            static string Make(int n)
+            {
+                var l = new Look();
+                if (n == 1)
+                {
+                    l.Put(0, "time", R(4, 4, 205, 62)); l.Put(0, "sky", R(215, 4, 261, 62));
+                    l.Put(0, "fps", R(4, 72, 233, 122)); l.Put(0, "lat", R(243, 72, 233, 122));
+                    l.Put(0, "gpu", R(4, 200, 154, 116)); l.Put(0, "cpu", R(164, 200, 152, 116)); l.Put(0, "net", R(322, 200, 154, 116));
+                    l.Raw("slot.lat1", "fpslow"); l.Raw("name.net", "Latency"); l.Raw("slot.net1", "ping"); l.Raw("slot.net2", "none");
+                    l.Show(0, "ram", false); l.Show(0, "disk", false);
+                }
+                if (n == 2)
+                {
+                    l.Put(0, "gpu", R(4, 4, 233, 153)); l.Put(0, "cpu", R(243, 4, 233, 153));
+                    l.Put(0, "fps", R(4, 163, 233, 153)); l.Put(0, "time", R(243, 163, 233, 153));
+                    foreach (string id in new[] { "lat", "sky", "ram", "net", "disk" }) l.Show(0, id, false);
+                }
+                if (n == 1 || n == 2) foreach (string id in new[] { "gpu", "cpu" }) for (int i = 0; i < 5; i++) l.Raw("slot." + id + i, "none");
+                if (n == 3)
+                {
+                    l.Put(0, "sky", R(4, 4, 472, 94)); l.Put(0, "time", R(4, 104, 472, 64));
+                    l.Put(0, "fps", R(4, 174, 233, 142)); l.Put(0, "lat", R(243, 174, 233, 142));
+                    l.Raw("slot.fps1", "wxnext"); l.Raw("slot.lat1", "wxrain");
+                    foreach (string id in new[] { "cpu", "gpu", "ram", "net", "disk" }) l.Show(0, id, false);
+                }
+                return l.MainText();
+            }
+        }
+        public static string LayoutText(int n) { return Layouts.Texts[n]; }
+        public static int LayoutOf(string text) { int i = Array.IndexOf(Layouts.Texts, text); return i < 0 ? OwnLayout : i; }
+        public int ReadyIndex() { return LayoutOf(MainText()); }
 
         // ---- flames
         // A row of colours from black to nearly white around the picked one. Every step is at least as bright as the one before.

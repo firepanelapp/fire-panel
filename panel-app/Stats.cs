@@ -22,6 +22,8 @@ namespace PanelApp
         public static double? Deg(double? c, Look l) { return l.Is("fahrenheit") ? c * 9 / 5 + 32 : c; }
         public static string Unit(Look l) { return l.Is("fahrenheit") ? "\u00B0F" : "\u00B0C"; }
         public static string Temp(double? c, Look l) { return N(Deg(c, l), "0", Unit(l)); }
+        public static string Outside(double? f, Look l) { bool c = l.Is("weather_celsius"); return N(c ? (f - 32) * 5 / 9 : f, "0", c ? "\u00B0C" : "\u00B0F"); }
+        public static bool Exact(string id) { return id == "fpslow" || id == "wxnext" || id == "wxrain"; }
         public static string Delay(double? ms) { return ms >= 999.5 ? N(ms / 1000, "0.0", " s") : N(ms, "0", " ms"); }
 
         public static string GpuFan(Reading r) { return r.GpuFan.HasValue || !r.GpuFanRpm.HasValue ? N(r.GpuFan, "0", "%") : N(r.GpuFanRpm, "0", " RPM"); }
@@ -45,6 +47,9 @@ namespace PanelApp
             Add("ramused", "Memory used", "Used", (r, d, l) => N(r.RamUsed, "0.0", " GB")); Add("ramfree", "Memory free", "Free", (r, d, l) => N(r.RamTotal - r.RamUsed, "0.0", " GB")); Add("rampct", "Memory usage in percent", "Usage", (r, d, l) => N(Pct(r.RamUsed, r.RamTotal), "0", "%"));
             Add("down", "Download speed", "Down", (r, d, l) => Speed(r.Down)); Add("up", "Upload speed", "Up", (r, d, l) => Speed(r.Up)); Add("downtotal", "Downloaded since start", "Got", (r, d, l) => Amount(r.DownTotal)); Add("uptotal", "Uploaded since start", "Sent", (r, d, l) => Amount(r.UpTotal));
             Add("disktemp", "Drive temperature", "Temp", (r, d, l) => Temp(d.Temp, l)); Add("diskpct", "Drive space used in percent", "Used", (r, d, l) => N(d.UsedPct, "0", "%")); Add("diskfree", "Drive free space", "Free", (r, d, l) => Amount(d.FreeGb)); Add("diskread", "Drive read speed", "Read", (r, d, l) => Speed(d.ReadMb)); Add("diskwrite", "Drive write speed", "Write", (r, d, l) => Speed(d.WriteMb));
+            Add("fpslow", "1% low FPS in games", "1% low", (r, d, l) => N(r.Fps.HasValue ? r.FpsLow : null, "0", ""));
+            Add("wxnext", "Temperature in 3 hours", "In 3h", (r, d, l) => Outside(r.NextF, l));
+            Add("wxrain", "Rain chance in next 3 hours", "Rain", (r, d, l) => N(r.RainChance, "0", "%"));
             Add("processes", "Running processes", "Tasks", (r, d, l) => N(r.Processes, "0", "")); Add("uptime", "PC on for", "On for", (r, d, l) => Duration(r.Uptime));
         }
         // Some numbers mean something else in a game than on the desktop. Their name changes in the same moment, and the unit comes with the value.

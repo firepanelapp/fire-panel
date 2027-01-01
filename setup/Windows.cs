@@ -106,7 +106,7 @@ class Pc
             var request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(address);
             request.AllowAutoRedirect = false;
             request.Timeout = remaining; request.ReadWriteTimeout = Math.Min(10000,remaining);
-            request.UserAgent = "FirePanel-Setup/0.23.4";
+            request.UserAgent = "FirePanel-Setup/0.24.0";
             using (var timer = new Timer(delegate { request.Abort(); }, null, remaining, Timeout.Infinite))
             using (var response = (System.Net.HttpWebResponse)request.GetResponse()) {
                 int status = (int)response.StatusCode;

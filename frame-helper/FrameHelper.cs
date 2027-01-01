@@ -142,13 +142,18 @@ static class FrameHelper
     internal static void Shown(Dictionary<uint, Dictionary<long, Queue<long>>> all, uint pid, long surface, long t)
     {
         Dictionary<long, Queue<long>> mine; if (!all.TryGetValue(pid, out mine)) { if (all.Count > 200) all.Clear(); all[pid] = mine = new Dictionary<long, Queue<long>>(); }
-        Queue<long> q; if (!mine.TryGetValue(surface, out q)) { if (mine.Count >= 20) { long worst = 0, oldest = long.MaxValue; foreach (var m in mine) { long last = 0; foreach (long x in m.Value) last = x; if (last < oldest) { oldest = last; worst = m.Key; } } mine.Remove(worst); } mine[surface] = q = new Queue<long>(); } q.Enqueue(t); while (q.Count > 0 && t - q.Peek() > 10000000) q.Dequeue();
+        Queue<long> q; if (!mine.TryGetValue(surface, out q)) { if (mine.Count >= 20) { long worst = 0, oldest = long.MaxValue; foreach (var m in mine) { long last = 0; foreach (long x in m.Value) last = x; if (last < oldest) { oldest = last; worst = m.Key; } } mine.Remove(worst); } mine[surface] = q = new Queue<long>(); } q.Enqueue(t); while (q.Count > 0 && t - q.Peek() > FrameRates.Window) q.Dequeue();
     }
     internal static double? Fastest(Dictionary<uint, Dictionary<long, Queue<long>>> all, uint pid, long now)
     {
-        Dictionary<long, Queue<long>> mine; if (!all.TryGetValue(pid, out mine)) return null; double best = 0; long latest = 0; foreach (var q in mine.Values) foreach (long t in q) latest = Math.Max(latest, t); if (now - latest > 30000000) { all.Remove(pid); return null; }
-        foreach (var q in mine.Values) { if (q.Count < 3) continue; var a = q.ToArray(); long last = a[a.Length - 1]; if (latest - last > 5000000) continue; double span = (last - a[0]) / 1e7; if (span > 0.05) best = Math.Max(best, (a.Length - 1) / span); }
-        return best > 0 ? best : (double?)null;
+        long[] winner; return FrameRates.Fastest(all, pid, now, out winner);
+    }
+    static double? ReportRate(uint pid, long since, out double? low)
+    {
+        long[] winner; double? rate; long now;
+        lock (gate) { now = DateTime.UtcNow.ToFileTimeUtc(); rate = FrameRates.Fastest(shown, pid, now, out winner); }
+        low = FrameRates.Low(winner, now, since);
+        return rate;
     }
 
     // The program in front, but only when it fills a whole monitor like a game does. The desktop itself does not count.
@@ -288,13 +293,16 @@ static class FrameHelper
         using (map) using (var v = map.CreateViewAccessor(0, Size))
             try
             {
-                if (Listen() != 0) return 5; int alone = 0, seq = 0; long turned = Stopwatch.GetTimestamp();
+                if (Listen() != 0) return 5; int alone = 0, seq = 0; uint lastGame = 0; long gameSince = 0, lastReport = DateTime.UtcNow.ToFileTimeUtc(); long turned = Stopwatch.GetTimestamp();
                 // If something in here hangs, end. The display starts this again within seconds. Seconds in which the whole PC slept do not count.
                 new Thread(delegate () { long last = Stopwatch.GetTimestamp(); int still = 0; while (true) { Thread.Sleep(1000); long now = Stopwatch.GetTimestamp(); bool even = now - last < 3 * Stopwatch.Frequency; last = now; if (now - Interlocked.Read(ref turned) < 5 * Stopwatch.Frequency) still = 0; else if (even && ++still >= 10) Process.GetCurrentProcess().Kill(); } }) { IsBackground = true }.Start();
                 while (alone < 60)      // turns, not time: after the PC slept for an hour nobody has been away
                 {
-                    if (ended) { ended = false; Quit(); lock (gate) { rounds.Clear(); shown.Clear(); } marking = false; Follow(0); Server(0); /* or the server of the game is not looked for again */ if (Listen() != 0) return 7; }      // listen again at once
-                    uint pid = Game(); Follow(pid); var fps = pid == 0 ? null : Rate(pid) ?? lag.Rate; var late = fps.HasValue ? lag.Latency : null; uint far = Server(fps.HasValue ? pid : pid != 0 && pid == watched ? pid : 0); var bytes = Encoding.UTF8.GetBytes((far != 0 ? "net|Server|Game|" + far.ToString(CultureInfo.InvariantCulture) + "\n" : "") + (late.HasValue ? "lat|Frames|Game|" + F(late.Value) + "\n" : "") + (fps.HasValue ? "fps|Frames|Game|" + fps.Value.ToString("0.0", CultureInfo.InvariantCulture) + "\n" : "") + Usb());
+                    if (ended) { ended = false; Quit(); lock (gate) { rounds.Clear(); shown.Clear(); lastGame = 0; lastReport = DateTime.UtcNow.ToFileTimeUtc(); } marking = false; Follow(0); Server(0); /* or the server of the game is not looked for again */ if (Listen() != 0) return 7; }      // listen again at once
+                    uint pid = Game(); Follow(pid); long report = DateTime.UtcNow.ToFileTimeUtc();
+                    if (pid != lastGame || report < lastReport || report - lastReport > 3 * FrameRates.Second) gameSince = report < lastReport ? report : Math.Max(lastReport, report - FrameRates.Second);
+                    lastGame = pid; lastReport = report; double? low = null;
+                    var fps = pid == 0 ? null : ReportRate(pid, gameSince, out low) ?? lag.Rate; var late = fps.HasValue ? lag.Latency : null; uint far = Server(fps.HasValue ? pid : pid != 0 && pid == watched ? pid : 0); var bytes = Encoding.UTF8.GetBytes((far != 0 ? "net|Server|Game|" + far.ToString(CultureInfo.InvariantCulture) + "\n" : "") + (late.HasValue ? "lat|Frames|Game|" + F(late.Value) + "\n" : "") + (fps.HasValue ? "fps|Frames|Game|" + fps.Value.ToString("0.0", CultureInfo.InvariantCulture) + "\n" : "") + (fps.HasValue && low.HasValue ? "fpslow|Frames|Game|" + F(low.Value) + "\n" : "") + Usb());
                     v.Write(4, ++seq); Thread.MemoryBarrier(); v.Write(0, Magic); v.Write(8, (long)GetTickCount64()); v.Write(16, bytes.Length); v.WriteArray(20, bytes, 0, bytes.Length); Thread.MemoryBarrier(); v.Write(4, ++seq);
                     Interlocked.Exchange(ref turned, Stopwatch.GetTimestamp()); if (AppRuns()) alone = 0; else alone++; Thread.Sleep(1000);
                 }

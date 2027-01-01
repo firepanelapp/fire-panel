@@ -3,6 +3,9 @@
 // airport's real observation (National Weather Service) when that is recent, everywhere else from Open-Meteo. No account is needed.
 using System;
 using System.Globalization;
+using System.Collections;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -13,7 +16,24 @@ namespace PanelApp
 {
     public sealed class Weather : IDisposable
     {
-        public sealed class Now { public string Word; public double F; public DateTime Utc; }
+        public sealed class Now
+        {
+            public string Word; public double F; public DateTime Utc;
+            internal DateTime First; internal double?[] Temperatures, Rain;
+
+            // Re-evaluate the three hours at an hour boundary, even between downloads.
+            public void Hours(DateTime utc, Reading r)
+            {
+                r.NextF = r.RainChance = null;
+                if (First == DateTime.MinValue || utc < Utc || (utc - Utc).TotalMinutes >= 10) return;
+                long hour = utc.Ticks / TimeSpan.TicksPerHour - First.Ticks / TimeSpan.TicksPerHour;
+                if (hour < -1 || hour > 1000) return;
+                int i = (int)hour + 1;
+                if (Temperatures != null && i + 2 < Temperatures.Length) r.NextF = Temperatures[i + 2];
+                if (Rain == null || i + 2 >= Rain.Length || !Rain[i].HasValue || !Rain[i + 1].HasValue || !Rain[i + 2].HasValue) return;
+                r.RainChance = Math.Max(Rain[i].Value, Math.Max(Rain[i + 1].Value, Rain[i + 2].Value));
+            }
+        }
         readonly string place, station, file; readonly ManualResetEvent stop = new ManualResetEvent(false); volatile Now now; readonly Func<string, string> fetch; readonly Func<Spot> here; readonly int beat;
         // One line for the remote: which place is used, or what to do when there is none.
         public volatile string Where = ""; readonly Thread worker; public void Ended() { Dispose(); worker.Join(10000); }      // for the tests
@@ -44,7 +64,7 @@ namespace PanelApp
                     if (want == null) { now = null; spot = null; Where = "Windows does not share a location. Type your city, or turn on Location in Windows settings."; continue; }
                     if (!want.Same(spot)) { now = null; spot = want; airport = string.IsNullOrEmpty(want.Station) ? null : want.Station; } if (airport == null) airport = Airport(want);      // null: not known yet, because the internet did not answer. Then it is asked again next time
                     Where = own ? "Automatic: for where this PC is." : want.Name == "" ? "For the place set up on this PC." : "For " + want.Name + ".";
-                    string url = "https://api.open-meteo.com/v1/forecast?latitude=" + Spot.N(want.A) + "&longitude=" + Spot.N(want.B) + "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph", seen = null;
+                    string url = "https://api.open-meteo.com/v1/forecast?latitude=" + Spot.N(want.A) + "&longitude=" + Spot.N(want.B) + "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&hourly=temperature_2m,precipitation_probability&forecast_days=2&timezone=GMT", seen = null;
                     try { if (Regex.IsMatch(airport ?? "", "^[A-Z0-9]{3,5}$")) seen = fetch("https://api.weather.gov/stations/" + airport + "/observations/latest"); } catch (Exception) { }
                     var n = Read(fetch(url), seen, DateTime.UtcNow); if (n != null) { now = n; next = Steady.Now.AddMinutes(10); }
                 }
@@ -80,9 +100,51 @@ namespace PanelApp
 
         static double? Value(string json, string name) { var m = Regex.Match(json, "\"" + name + "\"\\s*:\\s*(-?[0-9.]+)"); double v; return m.Success && Num(m.Groups[1].Value, out v) ? v : (double?)null; }
 
+        static IList ArrayOf(IDictionary<string, object> source, string key)
+        {
+            object value; return source.TryGetValue(key, out value) ? value as IList : null;
+        }
+        static double?[] Numbers(IList values, int count, double minimum, double maximum)
+        {
+            if (values == null || values.Count != count) return null;
+            var result = new double?[count];
+            for (int i = 0; i < count; i++)
+            {
+                object v = values[i];
+                if (!(v is int || v is long || v is decimal || v is double)) continue;
+                double n = Convert.ToDouble(v, CultureInfo.InvariantCulture);
+                if (n >= minimum && n <= maximum) result[i] = n;
+            }
+            return result;
+        }
+        static void Forecast(string model, Now n)
+        {
+            try
+            {
+                var parser = new JavaScriptSerializer { MaxJsonLength = 65536, RecursionLimit = 12 };
+                var root = parser.DeserializeObject(model) as IDictionary<string, object>; object value;
+                if (root == null || !root.TryGetValue("hourly", out value)) return;
+                var hours = value as IDictionary<string, object>; if (hours == null) return;
+                if (root.TryGetValue("utc_offset_seconds", out value) && (!(value is int) || (int)value != 0)) return;
+                var times = ArrayOf(hours, "time"); if (times == null || times.Count < 3 || times.Count > 168) return;
+                DateTime first = DateTime.MinValue;
+                for (int i = 0; i < times.Count; i++)
+                {
+                    DateTime t;
+                    if (!DateTime.TryParseExact(times[i] as string, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t) || t.Minute != 0) return;
+                    if (i == 0) first = t; else if (t != first.AddHours(i)) return;
+                }
+                var temperatures = Numbers(ArrayOf(hours, "temperature_2m"), times.Count, -130, 140);
+                var rain = Numbers(ArrayOf(hours, "precipitation_probability"), times.Count, 0, 100);
+                n.Temperatures = temperatures; n.Rain = rain; n.First = first;
+            }
+            catch (Exception) { } // A damaged forecast must not take away the current observation.
+        }
+
         public static Now Read(string model, string seen, DateTime utc)
         {
-            if (model == null) return null; int at = model.IndexOf("\"current\":", StringComparison.Ordinal); if (at < 0) return null; model = model.Substring(at);
+            if (model == null) return null; string answer = model;
+            var current = Regex.Match(model, "\"current\"\\s*:\\s*\\{([^{}]*)\\}"); if (!current.Success) return null; model = current.Groups[1].Value;
             double? f = Value(model, "temperature_2m"), code = Value(model, "weather_code"), day = Value(model, "is_day"), wind = Value(model, "wind_speed_10m"), gust = Value(model, "wind_gusts_10m");
             if (!f.HasValue || !code.HasValue || f < -130 || f > 140) return null; string word = null;
             if (seen != null)
@@ -92,7 +154,8 @@ namespace PanelApp
             }
             if (word == null) word = FromCode((int)code.Value, day != 0);
             if ((word == "Sunny" || word == "Clear" || word == "Cloudy") && (wind >= 20 || gust >= 30)) word = "Windy";
-            return new Now { Word = word, F = f.Value, Utc = utc };
+            var n = new Now { Word = word, F = f.Value, Utc = utc };
+            Forecast(answer, n); return n;
         }
 
         // The airport writes things like "Light Rain" or "Mostly Cloudy". Null when it says nothing usable.
