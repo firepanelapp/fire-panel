@@ -255,6 +255,23 @@ namespace PanelApp
 
         public long BytesSent, Writes, Failures, Reconnects, Recoveries;   // a recovery counts once the second full picture has been sent
         public long Drops;           // how often a working connection was lost
+        // Quick repairs in a row: after the second within a minute the flames use much less of the USB port, and come back step by step. (154 failed writes in 19 minutes of one game, 31 December 2026.)
+        int fireCap = 85; long lastSwift = -1, raiseAt, credit, creditAt, creditBytes;
+        public int LimitFire(int wanted)
+        {
+            if (fireCap < 85 && open && failedAt < 0 && now() >= raiseAt) { fireCap += 5; raiseAt = now() + 120000; if (fireCap >= 85) log("The USB screen has been calm for a while. The flames have their normal share again."); }
+            return Math.Min(wanted, fireCap);
+        }
+        // While limited, everything that was sent counts: 60 bytes a millisecond at 30%. Numbers and repairs went first, the flames get the rest. The debt is kept small, so a big repair never stops them for long.
+        public bool RoomForFire()
+        {
+            if (fireCap >= 85) return true; long t = now(); credit = Math.Max(-30000, Math.Min(3000, credit + (t - creditAt) * fireCap * 2 - (BytesSent - creditBytes))); creditAt = t; creditBytes = BytesSent; return credit > 0;
+        }
+        void CalmFire()
+        {
+            if (lastSwift >= 0 && failedAt - lastSwift <= 60000) { if (fireCap > 30) { log("Two dropouts within a minute. The flames use much less of the USB port for a while."); fireCap = 30; } }
+            lastSwift = failedAt; raiseAt = failedAt + 120000; credit = 0; creditAt = failedAt; creditBytes = BytesSent;
+        }
         public int Row;              // failures on an open port in a row, without a complete picture in between
         int owed;                    // pixel bytes of a block that may not have arrived completely
         public volatile bool Halt;   // set to stop between two blocks
@@ -996,7 +1013,7 @@ namespace PanelApp
             // Calm down after trouble: half a minute without fire, or five minutes after three failures in ten minutes.
             if (opened) recent.Enqueue(now()); while (recent.Count > 0 && now() - recent.Peek() > 600000) recent.Dequeue();
             if (opened && !swift) fireRestUntil = Math.Max(fireRestUntil, now() + (recent.Count >= 3 && !Thrifty ? 300000 : 30000));
-            if (failedAt < 0) { failedAt = now(); Cycled = false; if (opened && connectedAt > 0 && !swift) Drops++; }
+            if (failedAt < 0) { failedAt = now(); Cycled = false; if (opened && connectedAt > 0) { if (swift) CalmFire(); else Drops++; } }
             if (Thrifty && opened)
             {
                 if (complete && shown != null) kept = shown; if (renewAt > 0) sweepFrom = (sweepFrom + renewAt - 1) % Parts; renewAt = -1; if (!swift) { if (now() - troubleAt > 900000) carefulRow = 0; troubleAt = now(); BeCareful(new[] { 60000, 120000, 300000 }[Math.Min(carefulRow++, 2)]); }

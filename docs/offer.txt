@@ -1,6 +1,6 @@
-version=0.23.3.0
-news=The dark edge around letters and numbers now has the shape of the letters. Before, a dark box covered the background around the big numbers. The embers now rise right behind them.
-file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|DA51E22D96E351CCD888AF9965F37215ED8376DDCC18B388214918D3ABCB7F0D|574976
-file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|897BDDD8FD87B19E7F3461F797B3D1E3B3A129F6B0BDD49D85BEAED531ECCCBE|805888
-file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|9B5094710EDB03CBD3D4FA2829A5D1A54B2543B25E6B594845189D9C94CA61F3|806400
-sign=IffRKNqS/veczaVMsaWlFG0UrTV8Uga93ZUFJCGUACZ6herVX0C/SpREDTLxHco30scNNQyop14vUF0dkT6c/Fohz6matJbvxJ2A9QY6NinjZMkEsElA6JFsgGK/BVGJiZaFo7RYqEJvPx0DIf+28HA1LCWA9aSTYAgu8nDb1Oo+EuCNJM2AO77bWGn/tnq5M1ISY60Bty/Xtj6bK424hEzFE1pMcJuyVi6lI78KyjSSof5ZVBYCHFv5xf7VFkyVA32pjQ18mhvnQ8eDnym5M3h0tUgFW7DZr3rCzBf0emm/Xakwqxd64DRwK2NDMOK+MVED+vhTUULsJn9J+9k3JDxqAXK7JOgiBN3kiXpVUME3RxNfQbIYiAwdGR8hlKyH5Db5RMRb3LWPYwyNJUBL947KHy03MVn+DVCmdV6VH3QE4iGr1lVfNM/0SowauUU1Tm5tB7DOKJ2kUAn0PSwkr/wc1zb4lPWmjIDGd9trqQ+UrI0PzKbx0CUZJk5lBGxX
+version=0.23.4.0
+news=If the USB screen drops out twice within a minute, for example in a heavy game, Fire Panel now sends much less fire for a while and brings it back step by step. Your numbers always go first.
+file=PanelApp.exe|https://firepanelapp.github.io/fire-panel/files/PanelApp.exe|FF369B1359999BBC4C7065F5A8B2384577814CA864D9722909E83CCEB9C4DDDA|578560
+file=Fire Panel.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel.exe|5D214F385A8FD7998AE9F134E8719687428D342CDCC44FCEA932FEE88768EAA3|809472
+file=Fire Panel Remote.exe|https://firepanelapp.github.io/fire-panel/files/Fire-Panel-Remote.exe|77D5AD176A077470EA84096D219A9E28FF2FD80E9C58B21CA939609D1E5AF30B|807424
+sign=g5XgCRnjj+J2bNqrg4gy1yPMafYPTMVHPKydFSa5+ytTIe2j/kitn720PaBGQxiCgQmlaVXddzgi9B6D0t+1r5ZkmDn/gQISta7RFFFAcXJT9eEt9ydIMep01P4TQuO0FMCCkM4KYaaEMytzHmSnrENOXNPSLhrfJtHUT9tVmJL8CwMJZDHU9B1KIlj81zeB0S0eJL7/Z6zLKFmH9QcPUErjCyEBvwhymJjQ0juW0ZGHosKN8PznU0toVj6ruNI1/onWfi4CVSU25lSg/hrCqIL9wLsF8cGjZM+hh/VGbNxM7CqhqTdfH/5jsREaezswflkURJWJMZquFk9aZNmUe4pGRLF83DufLa5sMTBcerXa2uy0feA0+2MOGpRTkVqQkkjCIoZAI/D+DR0B3Js7JLF6aNlioxu4d4Js2bVPXWkYJuIQ18w60gUxJlvRG3DOSB0SVY/wUmfnjzEiDOKzRU0NLlNDv95pBjOtlVkRGqQkL2xqCHl/tOnKWH5MGMVY

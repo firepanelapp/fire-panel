@@ -117,7 +117,7 @@ namespace PanelApp
         float Clear(int x0, int y0)
         {
             int k = y0 * w + x0; if (soft[k] > 0) return (soft[k] - 1) / 200f; float most = 4 * unit; int far0 = (int)Math.Ceiling(most), step = Math.Max(1, (int)(unit / 3)); float best = most * most; for (int y = Math.Max(0, y0 - far0); y <= Math.Min(h - 1, y0 + far0); y += step) for (int x = Math.Max(0, x0 - far0); x <= Math.Min(w - 1, x0 + far0); x += step) { if (full[y * w + x] != 1) continue; float far = (x - x0) * (x - x0) + (y - y0) * (y - y0); if (far < best) best = far; }
-            float seen = Face.Edge(Math.Sqrt(best) / unit); soft[k] = (byte)(1 + 200 * seen); return seen;
+            float seen = Face.Edge(Math.Sqrt(best) / unit); soft[k] = (byte)(1 + 200 * seen); return (soft[k] - 1) / 200f;
         }
         // Now: the page without flames. O: the picture, its flames are new already.
         public void Burn(double seconds, int[] now, int[] o)

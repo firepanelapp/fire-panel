@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Fire Panel")]
-[assembly: System.Reflection.AssemblyVersion("0.23.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.23.4.0")]
 
 namespace PanelApp
 {
@@ -484,7 +484,7 @@ namespace PanelApp
                     else if (sender.Connected && start - goodAt >= 1000) { if (limits.Good(hard, Math.Min(2000, start - goodAt))) Log("Half an hour without trouble: flame load " + (game ? "under heavy work " : "on the desktop ") + limits.Of(hard, asked) + "%."); goodAt = start; }
                     if (spareHome != null && start > 600000 && drops == 0) { string home = spareHome; spareHome = null; ThreadPool.QueueUserWorkItem(delegate { Spare.Keep(home); }); }
                     // The first seconds are gentle too, until it is known how hard the graphics card works.
-                    effort = limits.Of(hard, asked); sender.Calm = game || (useGap && start < 15000); sender.Heavy = game; sender.NumberRest = !game || restInGames;
+                    effort = sender.LimitFire(limits.Of(hard, asked)); sender.Calm = game || (useGap && start < 15000); sender.Heavy = game; sender.NumberRest = !game || restInGames;
                     if (!game) sender.Relax();
                     // Under heavy graphics load the PC now and then switches the port of the screen off by itself. The helper switches it on again, and the picture goes on where it was.
                     bool swiftNow = false; if (Sender.Direct && own == "" && useGap && !resetAsked)
@@ -556,7 +556,7 @@ namespace PanelApp
                     if (ok && glow) { b0 = sender.BytesSent; sender.Sparks(sparks, frame, area, sender.Flowing ? 2 : game ? 4 : sparks.Length); if (start > 4000) SparkBytes += sender.BytesSent - b0; }
                     // The glow of borders and titles comes after the numbers. In a game it gets less.
                     long glowFrom = clock.ElapsedMilliseconds; if (ok && free && lit != null) sender.Glow(lit, sinceGlow, game ? 13 : 8, game ? glowInGames : glowRate, sender.Flowing ? 0 : 3000); /* while a big number changes the glow waits, that time belongs to the numbers and the flames */ int glowMs = (int)(clock.ElapsedMilliseconds - glowFrom);
-                    if (ok && fire != null && effort > 0 && changing == 0 && !pin)
+                    if (ok && fire != null && effort > 0 && changing == 0 && !pin && sender.RoomForFire())
                     {
                         if (all)
                         {
@@ -1388,6 +1388,11 @@ namespace PanelApp
                     bool blink = q.Blink(); if (q.Failures == fails || blink == q.Gone || blink != (k % 4 == 3)) continue; long off = qt; if (!blink) q.Cycled = true; qt += 230; qs.PortCycle(); q.Soon(); for (int i = 0; i < 20 && !q.Connected; i++) { q.Step(qp); qt += 50; } if (q.Connected && !q.Gone && q.Row == 0) healed++; slowest = Math.Max(slowest, qt - off); if (!blink) swiftest = Math.Max(swiftest, qt - off); rested |= q.Careful || q.FireResting; for (int i = 0; i < 80; i++) { qt += 50; q.Step(qp); }
                 }
                 for (int i = 0; i < 900; i++) { qt += 50; if (q.Step(qp)) q.Renew(); } int off0 = 0; for (int i = 0; i < qp.Length; i++) if (qs.Screen[i] != qp[i]) off0++; Check(healed == 40 && slowest <= 700 && swiftest <= 300 && !rested && q.Drops == 0 && off0 == 0 && qs.BadCommands == 0, "when the PC switches the port off, the picture goes on within a second, forty times out of forty (" + healed + ", slowest " + slowest + " ms, with the helper " + swiftest + " ms, " + off0 + " wrong points, " + qs.BadCommands + " misread)");
+                    // Repeated quick repairs turn the flames down, one alone does not, and they come back step by step.
+                    Action hit = delegate { for (int i = 0; i < 3000; i++) qp[20000 + i] = (ushort)qd.Next(65536); long f = q.Failures; qs.Fault = "gen31"; qs.FaultCount = 1; qs.FaultAtWrite = (int)qs.WritesSeen + 1; for (int i = 0; i < 60 && q.Failures == f; i++) { qt += 50; q.Step(qp); } if (!q.Blink()) q.Cycled = true; qt += 230; qs.PortCycle(); q.Soon(); for (int i = 0; i < 20 && !q.Connected; i++) { q.Step(qp); qt += 50; } };
+                    int c0 = q.LimitFire(80), off1 = q.LimitFire(0); long b1 = q.BytesSent; q.RoomForFire(); for (int i = 0; i < 4000; i++) { if (q.RoomForFire()) q.BytesSent += 1500; qt += 5; } double rate = (q.BytesSent - b1) / 20000.0;
+                    for (int i = 0; i < 130 && q.LimitFire(80) == 30; i++) qt += 1000; int c1 = q.LimitFire(80); for (int i = 0; i < 1500; i++) { qt += 1000; q.LimitFire(80); } int c2 = q.LimitFire(80); bool free2 = q.RoomForFire(); long f0 = q.Failures; hit(); int c3 = q.LimitFire(80); qt += 30000; hit(); int c4 = q.LimitFire(80); long struck = q.Failures - f0; qt += 400000; for (int i = 0; i < 3; i++) q.LimitFire(80); hit(); int c5 = q.LimitFire(80);
+                    Check(c0 == 30 && off1 == 0 && rate > 50 && rate < 65 && c1 == 35 && c2 == 80 && free2 && c3 == 80 && struck == 2 && c4 == 30 && c5 == 35 && q.Connected && q.Drops == 0, "after two quick repairs within a minute the flames use less of the USB port and come back step by step (" + c0 + ", " + (int)Math.Round(rate) + " KB/s, " + c1 + ", " + c2 + ", " + c3 + ", " + struck + ", " + c4 + ", " + c5 + ")");
                 // Closing a held write takes two seconds. The screen kept its picture, so it goes on at once. And when it was the cable after all, the empty screen is filled again by the pass that follows.
                 foreach (bool empty in new[] { false, true })
                 {
